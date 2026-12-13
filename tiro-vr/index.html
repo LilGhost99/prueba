@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiro al Blanco VR</title>
+<style>
+  body{margin:0;background:#000;overflow:hidden;font-family:system-ui,sans-serif}
+  #info{position:absolute;top:10px;width:100%;text-align:center;color:#fff;z-index:1;pointer-events:none;font-size:14px;opacity:.85}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="info">🎯 Tiro al Blanco VR — En el Quest toca "ENTER VR" y dispara con el gatillo. En PC: mueve el mouse para mirar y haz clic para disparar.</div>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+// ---------- Escena ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0f2a);
+scene.fog = new THREE.Fog(0x0a0f2a, 12, 45);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 100);
+camera.position.set(0, 1.6, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer));
+
+scene.add(new THREE.HemisphereLight(0x99bbff, 0x222244, 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(3, 6, 2);
+scene.add(sun);
+
+// Piso
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(30, 64),
+  new THREE.MeshStandardMaterial({ color: 0x111633, roughness: 1 })
+);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+const grid = new THREE.GridHelper(60, 60, 0x3355ff, 0x1a2255);
+grid.position.y = 0.001;
+scene.add(grid);
+
+// Estrellas
+{
+  const n = 1500, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(40 + Math.random() * 20);
+    v.y = Math.abs(v.y);
+    pos.set([v.x, v.y, v.z], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, fog: false })));
+}
+
+// ---------- Sonido ----------
+let actx;
+function beep(freq, dur = 0.1, type = 'square', vol = 0.15) {
+  try {
+    actx ??= new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+
+// ---------- Marcador (HUD) ----------
+const hudCanvas = document.createElement('canvas');
+hudCanvas.width = 1024; hudCanvas.height = 256;
+const hctx = hudCanvas.getContext('2d');
+const hudTex = new THREE.CanvasTexture(hudCanvas);
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
+hud.position.set(0, 3.1, -5);
+scene.add(hud);
+
+let lastHud = '';
+function drawHUD(line1, line2) {
+  const key = line1 + '|' + line2;
+  if (key === lastHud) return;
+  lastHud = key;
+  hctx.clearRect(0, 0, 1024, 256);
+  hctx.fillStyle = 'rgba(10,20,60,0.75)';
+  hctx.beginPath(); hctx.roundRect(8, 8, 1008, 240, 40); hctx.fill();
+  hctx.strokeStyle = '#33ddff'; hctx.lineWidth = 6; hctx.stroke();
+  hctx.textAlign = 'center'; hctx.fillStyle = '#fff';
+  hctx.font = 'bold 80px system-ui'; hctx.fillText(line1, 512, 110);
+  hctx.font = '52px system-ui'; hctx.fillStyle = '#9fe8ff'; hctx.fillText(line2, 512, 195);
+  hudTex.needsUpdate = true;
+}
+
+// ---------- Botón de inicio ----------
+function labelTexture(text) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#16c060'; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = '#fff'; x.font = 'bold 110px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 256, 128);
+  return new THREE.CanvasTexture(c);
+}
+const btnSide = new THREE.MeshStandardMaterial({ color: 0x0e8a45 });
+const btnFront = new THREE.MeshBasicMaterial({ map: labelTexture('JUGAR') });
+const startBtn = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.2), [btnSide, btnSide, btnSide, btnSide, btnFront, btnSide]);
+startBtn.position.set(0, 1.5, -3);
+scene.add(startBtn);
+
+// ---------- Estado del juego ----------
+const ROUND = 60;
+let state = 'menu', score = 0, combo = 0, timeLeft = ROUND, spawnTimer = 0;
+let best = 0;
+try { best = +localStorage.getItem('tiroVR_best') || 0; } catch (e) {}
+
+const targets = [];
+const targetGeo = new THREE.SphereGeometry(0.25, 24, 16);
+const ringGeo = new THREE.TorusGeometry(0.33, 0.03, 8, 32);
+
+function spawnTarget() {
+  const gold = Math.random() < 0.15;
+  const angle = (Math.random() - 0.5) * Math.PI * 1.1;
+  const dist = 3 + Math.random() * 5;
+  const color = gold ? 0xffcc00 : new THREE.Color().setHSL(Math.random(), 0.8, 0.55).getHex();
+  const m = new THREE.Mesh(targetGeo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  m.add(ring);
+  m.position.set(Math.sin(angle) * dist, 0.8 + Math.random() * 2.2, -Math.cos(angle) * dist);
+  const s = gold ? 0.6 : 1;
+  m.scale.setScalar(0.01);
+  m.userData = {
+    points: gold ? 3 : 1, size: s, age: 0, life: gold ? 3.5 : 6,
+    vel: new THREE.Vector3((Math.random() - 0.5) * (gold ? 1.6 : 0.6), 0, 0),
+    phase: Math.random() * 6, base: m.position.y, color
+  };
+  scene.add(m);
+  targets.push(m);
+}
+
+function removeTarget(t) {
+  scene.remove(t);
+  t.material.dispose();
+  targets.splice(targets.indexOf(t), 1);
+}
+
+// ---------- Explosiones ----------
+const bursts = [];
+function explode(pos, color) {
+  const n = 40, p = new Float32Array(n * 3), v = [];
+  for (let i = 0; i < n; i++) {
+    p.set([pos.x, pos.y, pos.z], i * 3);
+    v.push(new THREE.Vector3().randomDirection().multiplyScalar(1.5 + Math.random() * 2.5));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color, size: 0.08, transparent: true }));
+  scene.add(pts);
+  bursts.push({ pts, v, life: 0.8 });
+}
+
+// ---------- Láser visual ----------
+const lasers = [];
+function laser(from, to) {
+  const g = new THREE.BufferGeometry().setFromPoints([from, to]);
+  const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xff3366, transparent: true }));
+  scene.add(l);
+  lasers.push({ l, life: 0.12 });
+}
+
+// ---------- Disparo ----------
+const raycaster = new THREE.Raycaster();
+const tmpM = new THREE.Matrix4();
+
+function handleShot(gamepad) {
+  const objs = state === 'playing' ? targets : [startBtn];
+  const hits = raycaster.intersectObjects(objs, false);
+  const origin = raycaster.ray.origin.clone();
+  const end = hits.length ? hits[0].point : raycaster.ray.at(25, new THREE.Vector3());
+  laser(origin.add(raycaster.ray.direction.clone().multiplyScalar(0.05)), end);
+
+  if (!hits.length) {
+    beep(180, 0.08, 'sawtooth', 0.06);
+    if (state === 'playing') combo = 0;
+    return;
+  }
+  const obj = hits[0].object;
+  if (obj === startBtn) { startGame(); return; }
+
+  combo++;
+  const mult = Math.min(1 + Math.floor(combo / 5), 4);
+  score += obj.userData.points * mult;
+  explode(obj.position, obj.userData.color);
+  beep(obj.userData.points > 1 ? 1200 : 700 + combo * 20, 0.12, 'triangle', 0.2);
+  gamepad?.hapticActuators?.[0]?.pulse?.(0.7, 60);
+  removeTarget(obj);
+}
+
+function startGame() {
+  while (targets.length) removeTarget(targets[0]);
+  score = 0; combo = 0; timeLeft = ROUND; spawnTimer = 0;
+  state = 'playing';
+  startBtn.visible = false;
+  beep(523, 0.1); setTimeout(() => beep(784, 0.15), 120);
+  for (let i = 0; i < 4; i++) spawnTarget();
+}
+
+function endGame() {
+  state = 'over';
+  while (targets.length) removeTarget(targets[0]);
+  if (score > best) { best = score; try { localStorage.setItem('tiroVR_best', best); } catch (e) {} }
+  btnFront.map.dispose();
+  btnFront.map = labelTexture('OTRA VEZ');
+  startBtn.visible = true;
+  beep(392, 0.2); setTimeout(() => beep(262, 0.3), 220);
+}
+
+// ---------- Controles del Quest ----------
+const factory = new XRControllerModelFactory();
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  c.addEventListener('connected', e => { c.userData.gamepad = e.data.gamepad; });
+  c.addEventListener('selectstart', () => {
+    tmpM.identity().extractRotation(c.matrixWorld);
+    raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+    handleShot(c.userData.gamepad);
+  });
+  const ray = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.5 }));
+  ray.scale.z = 15;
+  c.add(ray);
+  scene.add(c);
+  const grip = renderer.xr.getControllerGrip(i);
+  grip.add(factory.createControllerModel(grip));
+  scene.add(grip);
+}
+
+// ---------- Modo PC (para probar) ----------
+const mouse = new THREE.Vector2();
+addEventListener('mousemove', e => {
+  if (renderer.xr.isPresenting) return;
+  const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
+  camera.rotation.set(-y * 1.2, -x * 2.2, 0, 'YXZ');
+});
+renderer.domElement.addEventListener('click', () => {
+  if (renderer.xr.isPresenting) return;
+  raycaster.setFromCamera(mouse.set(0, 0), camera);
+  handleShot(null);
+});
+// mira en el centro de la pantalla (solo PC)
+const cross = document.createElement('div');
+cross.style.cssText = 'position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:2px solid #fff;border-radius:50%;pointer-events:none';
+document.body.appendChild(cross);
+renderer.xr.addEventListener('sessionstart', () => cross.style.display = 'none');
+renderer.xr.addEventListener('sessionend', () => cross.style.display = 'block');
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Bucle principal ----------
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (state === 'playing') {
+    timeLeft -= dt;
+    spawnTimer -= dt;
+    const maxT = 4 + Math.floor((ROUND - timeLeft) / 15);
+    if (spawnTimer <= 0 && targets.length < maxT) { spawnTarget(); spawnTimer = 0.6; }
+    if (timeLeft <= 0) endGame();
+  }
+
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const tg = targets[i], u = tg.userData;
+    u.age += dt;
+    tg.position.addScaledVector(u.vel, dt);
+    tg.position.y = u.base + Math.sin(t * 2 + u.phase) * 0.15;
+    tg.lookAt(camera.position);
+    const grow = Math.min(u.age * 4, 1), shrink = Math.min((u.life - u.age) * 3, 1);
+    tg.scale.setScalar(Math.max(u.size * Math.min(grow, shrink), 0.01));
+    if (u.age >= u.life) { removeTarget(tg); if (state === 'playing') combo = 0; }
+  }
+
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i];
+    b.life -= dt;
+    const a = b.pts.geometry.attributes.position;
+    b.v.forEach((v, k) => { v.y -= 4 * dt; a.setXYZ(k, a.getX(k) + v.x * dt, a.getY(k) + v.y * dt, a.getZ(k) + v.z * dt); });
+    a.needsUpdate = true;
+    b.pts.material.opacity = Math.max(b.life / 0.8, 0);
+    if (b.life <= 0) { scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); bursts.splice(i, 1); }
+  }
+
+  for (let i = lasers.length - 1; i >= 0; i--) {
+    const L = lasers[i];
+    L.life -= dt;
+    L.l.material.opacity = Math.max(L.life / 0.12, 0);
+    if (L.life <= 0) { scene.remove(L.l); L.l.geometry.dispose(); L.l.material.dispose(); lasers.splice(i, 1); }
+  }
+
+  startBtn.rotation.y = Math.sin(t * 1.5) * 0.15;
+
+  if (state === 'playing') {
+    const mult = Math.min(1 + Math.floor(combo / 5), 4);
+    drawHUD(`Puntos: ${score}`, `⏱ ${Math.ceil(timeLeft)} s   Combo x${mult}`);
+  } else if (state === 'over') {
+    drawHUD(`¡Fin! ${score} puntos`, `Récord: ${best} — dispara a OTRA VEZ`);
+  } else {
+    drawHUD('Tiro al Blanco VR', `Dispara al botón verde · Récord: ${best}`);
+  }
+
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
