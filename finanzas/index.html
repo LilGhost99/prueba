@@ -57,6 +57,7 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <div class="k"><small id="l2"></small><b id="k2">$0</b></div>
 <div class="k"><small id="l3"></small><b id="k3">$0</b></div>
 <div class="k"><small id="l4"></small><b id="k4">$0</b></div>
+<div class="k" id="k5box" style="grid-column:1/-1;display:none"><small>Pagos de deudas</small><b id="k5">$0</b></div>
 </div>
 <div id="nota" style="font-size:13px;opacity:.85;margin-top:8px"></div>
 <div id="estado">Cargando…</div>
@@ -75,6 +76,7 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <button data-t="compra" data-v="B"><i>▣</i>Compra a proveedor</button>
 <button data-t="retiro" data-v="F"><i>⌂</i>Gasto personal</button>
 <button data-t="obra" data-v="F"><i>▲</i>Obra</button>
+<button data-t="deuda" data-v="F"><i>%</i>Pagar deuda</button>
 <button data-t="renta" data-v="F" class="r"><i>✓</i>Cobrar renta</button>
 </div>
 
@@ -144,6 +146,8 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <div id="rBox"><div class="rhead"><h2 id="rTit">Rentas</h2><span id="rSum"></span></div>
 <div class="bar"><div id="rBar"></div></div>
 <div class="locs" id="locs"></div></div>
+<div id="dBox" style="display:none;margin-top:18px"><div class="rhead"><h2 id="dTit">Deudas</h2><span id="dSum"></span></div><div class="list" id="dList"></div></div>
+<div id="hist" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px dashed var(--line);font-size:14px"></div>
 
 <style>
 .list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -246,9 +250,11 @@ const TIPOS={
  gasto:{tit:'Gasto',lbl:'En qué se gastó',chips:['Luz','Agua','Gasolina S10','Fletes','Sueldos','Teléfono','Mantenimiento','Otro']},
  compra:{tit:'Compra a proveedor',lbl:'Proveedor',chips:[]},
  retiro:{tit:'Gasto personal',lbl:'En qué',chips:['Semana de Josh','Limpieza casa','Gasolina Teramont, Sentra o Ibiza','Súper y comida','Papá','Mamá','Otro']},
+ deuda:{tit:'Pago de deuda',lbl:'Cuál deuda',chips:[]},
  obra:{tit:'Obra del edificio',lbl:'En qué',chips:['Material','Mano de obra','Permisos','Instalaciones','Otro']},
  renta:{tit:'Cobrar renta',lbl:'',chips:[],con:false}
 };
+const PD=/^Deuda · /;const esDeuda=m=>m.tipo==='retiro'&&PD.test(m.concepto||'');
 const ETQ={venta:'Venta',gasto:'Gasto',compra:'Compra',retiro:'Personal',obra:'Obra',renta:'Renta'};
 let vista=ls.get('fb_vista')==='F'?'F':'B',mes=mesDe(hoy()),movs=[],locales=[],tipo='venta',locSel=null,editLoc=null,borrando=null,cargando=0;
 
@@ -273,17 +279,26 @@ function render(){
  $('#mesTxt').textContent=nomMes(mes).replace(/^./,c=>c.toUpperCase());
  const sum=t=>movs.filter(m=>m.tipo===t&&m.mes===mes).reduce((a,m)=>a+(+m.monto||0),0);
  const v=sum('venta'),g=sum('gasto')+sum('compra');
- const gan=v-g,rc=sum('renta'),per=sum('retiro'),ob=sum('obra');
+ const deuM=movs.filter(m=>esDeuda(m)&&m.mes===mes),deu=deuM.reduce((a,m)=>a+(+m.monto||0),0);
+ const gan=v-g,rc=sum('renta'),per=sum('retiro')-deu,ob=sum('obra');
  const F=vista==='F';
  $('#vB').classList.toggle('on',!F);$('#vF').classList.toggle('on',F);
  $('#vB').setAttribute('aria-selected',!F);$('#vF').setAttribute('aria-selected',F);
  const L=F?[['Ganancia de Biorganics',gan],['Rentas cobradas',rc],['Gastos personales',per],['Obra del edificio',ob]]:[['Vendido',v],['Gastos',sum('gasto')],['Compras a proveedores',sum('compra')],['Pasa a la familia',Math.max(0,gan)]];
  L.forEach(([l,n],i)=>{$('#l'+(i+1)).textContent=l;$('#k'+(i+1)).textContent=fmt(n)});
  $('#lQ').textContent=F?'Le queda a la familia':'Ganancia de Biorganics';
- $('#kQ').textContent=fmt(F?gan+rc-per-ob:gan);
- $('#nota').textContent=F?'Entra: ganancia de Biorganics y rentas. Sale: gastos personales y obra.':'Solo cuenta lo del negocio. La ganancia es lo que puede pasar a la familia.';
+ $('#kQ').textContent=fmt(F?gan+rc-per-deu-ob:gan);
+ $('#k5').textContent=fmt(deu);$('#k5box').style.display=F?'':'none';
+ $('#nota').textContent=F?'Entra: ganancia de Biorganics y rentas. Sale: gastos personales, deudas y obra.':'Solo cuenta lo del negocio. La ganancia es lo que puede pasar a la familia.';
  document.querySelectorAll('.btns button').forEach(b=>b.style.display=b.dataset.v===vista?'':'none');
  $('#rBox').style.display=F?'':'none';
+ const porD={};deuM.forEach(m=>{const k=m.concepto.replace(PD,'');porD[k]=(porD[k]||0)+(+m.monto||0)});
+ const dk=Object.keys(porD).sort((a,b)=>porD[b]-porD[a]);
+ $('#dBox').style.display=F&&dk.length?'':'none';$('#dTit').textContent='Deudas pagadas en '+MESES[+mes.slice(5)-1];$('#dSum').textContent=fmt(deu);
+ const dl=$('#dList');dl.textContent='';dk.forEach(k=>dl.append(fila(k,'',fmt(porD[k]))));
+ const viejo=mes<'2026-12',dic=mes==='2026-12';
+ $('#hist').style.display=viejo||dic?'block':'none';
+ $('#hist').textContent=viejo?'Este mes viene del Excel de tu papá: están los gastos, las compras y los pagos de deudas, pero no las ventas ni las rentas. Por eso la ganancia sale en negativo. Las ventas se van a pasar de eleventa.':'Lo de antes del 14 de diciembre viene del Excel de tu papá. De aquí en adelante, todo se anota en la app.';
  $('#caja').style.display=!F&&caja?'':'none';
  $('#cajaNota').style.display=!F&&cajaV1?'block':'none';
  const tiposVista=F?['retiro','obra','renta']:['venta','gasto','compra'];
@@ -309,7 +324,7 @@ function render(){
   const r=document.createElement('div');r.className='row';
   const t=document.createElement('div');t.className='t';
   const b=document.createElement('b');const loc=locales.find(l=>l.id===m.local);
-  b.textContent=(ETQ[m.tipo]||m.tipo)+(m.tipo==='renta'?' · '+(loc?(loc.giro||loc.nombre):''):(m.concepto?' · '+m.concepto:''));
+  b.textContent=esDeuda(m)?m.concepto:(ETQ[m.tipo]||m.tipo)+(m.tipo==='renta'?' · '+(loc?(loc.giro||loc.nombre):''):(m.concepto?' · '+m.concepto:''));
   const s=document.createElement('small');const[y,mm,dd]=String(m.fecha).split('-');s.textContent=dd?(+dd)+' '+MESES[+mm-1].slice(0,3):'';
   if(m.tipo==='renta'&&m.mes!==mesDe(m.fecha))s.textContent+=' · paga '+MESES[+m.mes.slice(5)-1];
   t.append(b,s);
@@ -392,7 +407,7 @@ function pintarChips(){
  const c=TIPOS[tipo],ch=$('#fChips');ch.textContent='';
  if(c.con===false)return;
  const base=c.chips.filter(x=>x!=='Otro');
- const usados={};movs.filter(m=>m.tipo===tipo&&m.concepto).forEach(m=>usados[m.concepto]=(usados[m.concepto]||0)+1);
+ const usados={};movs.filter(m=>(m.tipo===tipo||(tipo==='deuda'&&m.tipo==='retiro'))&&m.concepto&&(tipo==='deuda')===esDeuda(m)).forEach(m=>{const k=tipo==='deuda'?m.concepto.replace(PD,''):m.concepto;usados[k]=(usados[k]||0)+1});
  const extra=[...misOpc(tipo),...Object.keys(usados).sort((a,b)=>usados[b]-usados[a])].filter((x,i,a)=>x&&!base.includes(x)&&a.indexOf(x)===i);
  [...base,...extra].forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;if($('#fCon').value===x)b.classList.add('on');b.onclick=()=>{[...ch.children].forEach(y=>y.classList.remove('on'));b.classList.add('on');$('#fCon').value=x};ch.append(b)});
  const nb=document.createElement('button');nb.type='button';nb.textContent='+ Nueva opción';nb.style.borderStyle='dashed';
@@ -424,7 +439,8 @@ $('#form').addEventListener('submit',async e=>{
  if(!(monto>0)){$('#fErr').textContent='Escribe el monto.';return}
  if(tipo==='renta'&&!locSel){$('#fErr').textContent='Elige el local.';return}
  if(TIPOS[tipo].con!==false&&!$('#fCon').value.trim()){$('#fErr').textContent='Escribe o elige en qué.';return}
- const mov={tipo,monto:Math.round(monto*100)/100,fecha,mes:tipo==='renta'?$('#fMes').value:mesDe(fecha),concepto:tipo==='venta'?'Corte del día':$('#fCon').value.trim().slice(0,80),local:tipo==='renta'?locSel:''};
+ const con=tipo==='venta'?'Corte del día':$('#fCon').value.trim().slice(0,70);
+ const mov={tipo:tipo==='deuda'?'retiro':tipo,monto:Math.round(monto*100)/100,fecha,mes:tipo==='renta'?$('#fMes').value:mesDe(fecha),concepto:tipo==='deuda'?(PD.test(con)?con:'Deuda · '+con):con,local:tipo==='renta'?locSel:''};
  guardando=true;$('#fErr').textContent='Guardando…';
  try{const j=await api({action:'add',mov});movs.push({...mov,id:j.id,creado:'9'});render();cerrar();cargar()}
  catch(err){$('#fErr').textContent='No se pudo guardar. Revisa tu internet e intenta de nuevo.'}
