@@ -2,7 +2,15 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1A4E2B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Finanzas Biorganics</title>
 <meta name="claude:search" content="App sencilla para el celular donde un negocio familiar anota sus ventas, gastos, compras, retiros, pagos de una obra y cobro de rentas con botones grandes. Muestra cuánto se vendió, cuánto se gastó y cuánto quedó en el mes, y qué locales ya pagaron su renta. Parecida a una libreta de caja o un control de finanzas de bolsillo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +29,7 @@ h2{font-size:18px;margin:28px 0 10px}
 </head>
 <body>
 <style>
-header{background:var(--g);color:#fff;padding:18px 0 22px}
+header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
 .top{display:flex;justify-content:space-between;align-items:center}
 .brand{font-weight:700;font-size:15px;opacity:.85}
 .mes{display:flex;align-items:center;gap:6px}

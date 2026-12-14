@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#1A4E2B"/>
+<path d="M256 78 C380 150 410 300 256 434 C102 300 132 150 256 78 Z" fill="#B4E6AA"/>
+<path d="M256 120 V420" stroke="#1A4E2B" stroke-width="10" stroke-linecap="round" opacity=".25"/>
+<text x="256" y="330" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="200" fill="#1A4E2B">$</text>
+</svg>
