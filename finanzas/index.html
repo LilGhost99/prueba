@@ -42,18 +42,23 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 .k.hi{grid-column:1/-1;background:var(--gl);color:#0d2a15}
 .k.hi b{font-size:32px}
 #estado{font-size:13px;opacity:.85;margin-top:10px;min-height:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.2);border-radius:14px;padding:4px;margin-top:14px}
+.seg button{border:0;background:none;color:#fff;min-height:44px;border-radius:10px;font-weight:600;font-size:16px;opacity:.8}
+.seg button.on{background:#fff;color:var(--g);opacity:1}
 </style>
 <header><div class="wrap">
 <div class="top"><span class="brand">Biorganics · finanzas</span>
 <div class="mes"><button id="prev" aria-label="Mes anterior">‹</button><button id="next" aria-label="Mes siguiente">›</button></div></div>
 <div id="mesTxt">&nbsp;</div>
+<div class="seg" role="tablist"><button id="vB" role="tab">Biorganics</button><button id="vF" role="tab">Familia</button></div>
 <div class="big">
-<div class="k hi"><small>Le quedó al negocio</small><b id="kQ">$0</b></div>
-<div class="k"><small>Vendido</small><b id="kV">$0</b></div>
-<div class="k"><small>Gastos y compras</small><b id="kG">$0</b></div>
-<div class="k"><small>Gastos personales</small><b id="kR">$0</b></div>
-<div class="k"><small>Obra del edificio</small><b id="kO">$0</b></div>
+<div class="k hi"><small id="lQ">Ganancia de Biorganics</small><b id="kQ">$0</b></div>
+<div class="k"><small id="l1"></small><b id="k1">$0</b></div>
+<div class="k"><small id="l2"></small><b id="k2">$0</b></div>
+<div class="k"><small id="l3"></small><b id="k3">$0</b></div>
+<div class="k"><small id="l4"></small><b id="k4">$0</b></div>
 </div>
+<div id="nota" style="font-size:13px;opacity:.85;margin-top:8px"></div>
 <div id="estado">Cargando…</div>
 </div></header>
 
@@ -65,12 +70,12 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 </style>
 <main class="wrap">
 <div class="btns">
-<button data-t="venta"><i>$</i>Corte del día</button>
-<button data-t="gasto"><i>−</i>Gasto</button>
-<button data-t="compra"><i>▣</i>Compra a proveedor</button>
-<button data-t="retiro"><i>⌂</i>Gasto personal</button>
-<button data-t="obra"><i>▲</i>Obra</button>
-<button data-t="renta" class="r"><i>✓</i>Cobrar renta</button>
+<button data-t="venta" data-v="B"><i>$</i>Corte del día</button>
+<button data-t="gasto" data-v="B"><i>−</i>Gasto</button>
+<button data-t="compra" data-v="B"><i>▣</i>Compra a proveedor</button>
+<button data-t="retiro" data-v="F"><i>⌂</i>Gasto personal</button>
+<button data-t="obra" data-v="F"><i>▲</i>Obra</button>
+<button data-t="renta" data-v="F" class="r"><i>✓</i>Cobrar renta</button>
 </div>
 
 <style>
@@ -86,9 +91,9 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 .loc.falta{background:var(--bad);color:var(--badt)}
 .loc.vac{background:var(--card);border:1px dashed var(--line);color:var(--mut)}
 </style>
-<div class="rhead"><h2 id="rTit">Rentas</h2><span id="rSum"></span></div>
+<div id="rBox"><div class="rhead"><h2 id="rTit">Rentas</h2><span id="rSum"></span></div>
 <div class="bar"><div id="rBar"></div></div>
-<div class="locs" id="locs"></div>
+<div class="locs" id="locs"></div></div>
 
 <style>
 .list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -187,7 +192,7 @@ const TIPOS={
  renta:{tit:'Cobrar renta',lbl:'',chips:[],con:false}
 };
 const ETQ={venta:'Venta',gasto:'Gasto',compra:'Compra',retiro:'Personal',obra:'Obra',renta:'Renta'};
-let mes=mesDe(hoy()),movs=[],locales=[],tipo='venta',locSel=null,editLoc=null,borrando=null,cargando=0;
+let vista=ls.get('fb_vista')==='F'?'F':'B',mes=mesDe(hoy()),movs=[],locales=[],tipo='venta',locSel=null,editLoc=null,borrando=null,cargando=0;
 
 async function api(body){
  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,pin:PIN})});
@@ -209,8 +214,18 @@ function render(){
  $('#mesTxt').textContent=nomMes(mes).replace(/^./,c=>c.toUpperCase());
  const sum=t=>movs.filter(m=>m.tipo===t&&m.mes===mes).reduce((a,m)=>a+(+m.monto||0),0);
  const v=sum('venta'),g=sum('gasto')+sum('compra');
- $('#kV').textContent=fmt(v);$('#kG').textContent=fmt(g);$('#kQ').textContent=fmt(v-g);
- $('#kR').textContent=fmt(sum('retiro'));$('#kO').textContent=fmt(sum('obra'));
+ const gan=v-g,rc=sum('renta'),per=sum('retiro'),ob=sum('obra');
+ const F=vista==='F';
+ $('#vB').classList.toggle('on',!F);$('#vF').classList.toggle('on',F);
+ $('#vB').setAttribute('aria-selected',!F);$('#vF').setAttribute('aria-selected',F);
+ const L=F?[['Ganancia de Biorganics',gan],['Rentas cobradas',rc],['Gastos personales',per],['Obra del edificio',ob]]:[['Vendido',v],['Gastos',sum('gasto')],['Compras a proveedores',sum('compra')],['Pasa a la familia',Math.max(0,gan)]];
+ L.forEach(([l,n],i)=>{$('#l'+(i+1)).textContent=l;$('#k'+(i+1)).textContent=fmt(n)});
+ $('#lQ').textContent=F?'Le queda a la familia':'Ganancia de Biorganics';
+ $('#kQ').textContent=fmt(F?gan+rc-per-ob:gan);
+ $('#nota').textContent=F?'Entra: ganancia de Biorganics y rentas. Sale: gastos personales y obra.':'Solo cuenta lo del negocio. La ganancia es lo que puede pasar a la familia.';
+ document.querySelectorAll('.btns button').forEach(b=>b.style.display=b.dataset.v===vista?'':'none');
+ $('#rBox').style.display=F?'':'none';
+ const tiposVista=F?['retiro','obra','renta']:['venta','gasto','compra'];
  const rent=movs.filter(m=>m.tipo==='renta'&&m.mes===mes);
  const pagado={};rent.forEach(m=>pagado[m.local]=(pagado[m.local]||0)+(+m.monto||0));
  const esper=locales.filter(l=>l.estado!=='Vacío').reduce((a,l)=>a+(+l.renta||0),0),cob=rent.reduce((a,m)=>a+(+m.monto||0),0);
@@ -227,7 +242,7 @@ function render(){
   b.append(t,s);b.onclick=()=>abrirLocal(l);box.append(b);
  });
  const lista=$('#movs');lista.textContent='';
- const delMes=movs.filter(m=>m.mes===mes||mesDe(m.fecha)===mes).sort((a,b)=>(b.fecha+b.creado).localeCompare(a.fecha+a.creado));
+ const delMes=movs.filter(m=>tiposVista.includes(m.tipo)&&(m.mes===mes||mesDe(m.fecha)===mes)).sort((a,b)=>(b.fecha+b.creado).localeCompare(a.fecha+a.creado));
  if(!delMes.length){const e=document.createElement('div');e.className='empty';e.textContent='Todavía no hay nada anotado este mes.';lista.append(e)}
  delMes.forEach(m=>{
   const r=document.createElement('div');r.className='row';
@@ -323,6 +338,8 @@ $('#gForm').addEventListener('submit',e=>{
  PIN=p;ls.set('fb_pin',p);$('#gate').classList.remove('on');$('#gPin').value='';cargar();
 });
 $('#salir').onclick=()=>{ls.del('fb_pin');PIN='';movs=[];render();gate()};
+$('#vB').onclick=()=>{vista='B';ls.set('fb_vista','B');borrando=null;render()};
+$('#vF').onclick=()=>{vista='F';ls.set('fb_vista','F');borrando=null;render()};
 $('#prev').onclick=()=>{mes=mover(mes,-1);borrando=null;render();cargar()};
 $('#next').onclick=()=>{mes=mover(mes,1);borrando=null;render();cargar()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cargar()});
