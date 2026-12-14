@@ -39,7 +39,7 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 .k{background:rgba(255,255,255,.12);border-radius:14px;padding:12px}
 .k small{display:block;font-size:13px;opacity:.85}
 .k b{font-size:22px;font-weight:700}
-.k.hi{grid-column:1/-1;background:var(--gl);color:#0d2a15}
+.k.hi{grid-column:1/-1;background:var(--gl);color:light-dark(#0d2a15,#f0fff0)}
 .k.hi b{font-size:32px}
 #estado{font-size:13px;opacity:.85;margin-top:10px;min-height:18px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.2);border-radius:14px;padding:4px;margin-top:14px}
@@ -77,6 +77,56 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <button data-t="obra" data-v="F"><i>▲</i>Obra</button>
 <button data-t="renta" data-v="F" class="r"><i>✓</i>Cobrar renta</button>
 </div>
+
+<style>
+#caja .rhead button{background:none;border:0;color:var(--mut);font-size:14px;min-height:44px;padding:0 4px;text-decoration:underline}
+.cj{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.cj small{color:var(--mut);font-size:13px}
+.cj .tot{font-size:32px;font-weight:700;line-height:1.1;margin:2px 0}
+.cj .sub{color:var(--mut);font-size:14px}
+.formas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.formas div{background:var(--bg);border-radius:12px;padding:8px 10px}
+.formas b{display:block;font-size:17px}
+.cj-mes{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+.cj-mes b{font-weight:700}
+#caja h3{font-size:15px;margin:18px 0 8px;color:var(--mut);font-weight:600}
+#caja h3 span{float:right;color:var(--ink);font-weight:700}
+.row .m.mal{color:var(--badt)}
+.row.cancel .t b,.row.cancel .m{text-decoration:line-through;opacity:.6}
+.inv-btn{width:100%;margin-top:14px;min-height:52px;border-radius:14px;border:1px solid var(--g);background:var(--card);color:var(--okt);font-weight:600;font-size:16px}
+#cajaNota{color:var(--mut);font-size:13px;margin-top:14px;display:none}
+.inv-r .t small b{display:inline;font-size:13px;color:var(--ink)}
+.inv-r .ex{text-align:right;white-space:nowrap}
+.inv-r .ex b{display:block;font-size:18px}
+.inv-r .ex small{color:var(--mut);font-size:12px}
+.inv-r .ex.bajo b{color:var(--badt)}
+</style>
+<section id="caja" style="display:none" aria-live="polite">
+<div class="rhead"><h2>Caja (punto de venta)</h2><button type="button" id="cjRef">Actualizar</button></div>
+<div class="cj">
+<small id="cjHoyLbl">Vendido hoy en la caja</small>
+<div class="tot" id="cjTot">$0</div>
+<div class="sub" id="cjNum"></div>
+<div class="formas">
+<div><small>Efectivo</small><b id="cjEf">$0</b></div>
+<div><small>Tarjeta</small><b id="cjTa">$0</b></div>
+<div><small>Transferencia</small><b id="cjTr">$0</b></div>
+<div><small>Fiado</small><b id="cjCr">$0</b></div>
+</div>
+<div class="cj-mes" id="cjMes"></div>
+</div>
+<button type="button" class="inv-btn" id="invAbrir">Buscar en inventario</button>
+<h3>Por cobrar (fiado) <span id="cjPcTot"></span></h3>
+<div class="list" id="cjPc"></div>
+<h3>Se está acabando <span id="cjBajoN"></span></h3>
+<div class="list" id="cjBajo"></div>
+<h3>Últimas ventas de hoy</h3>
+<div class="list" id="cjUlt"></div>
+<h3>Lo más vendido del mes</h3>
+<div class="list" id="cjTop"></div>
+<div class="sub" id="cjAct" style="color:var(--mut);font-size:13px;margin-top:10px"></div>
+</section>
+<div id="cajaNota">Conecta la caja: actualiza el conector (ver instrucciones)</div>
 
 <style>
 .rhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -154,6 +204,14 @@ footer{color:var(--mut);font-size:13px;padding:28px 0 40px}
 <div class="acts" style="margin-top:10px"><button type="button" id="eCancel">Cerrar</button></div>
 </form></div>
 
+<div class="ov" id="ov3"><form class="sheet" id="invForm" novalidate role="dialog" aria-labelledby="invTit">
+<h3 id="invTit">Inventario de la caja</h3>
+<input id="invQ" type="search" placeholder="Nombre, marca o código" autocomplete="off" aria-label="Buscar producto" enterkeyhint="search">
+<div class="err" id="invMsg" style="color:var(--mut)"></div>
+<div class="list" id="invRes" style="margin-top:6px"></div>
+<div class="acts"><button type="button" id="invCerrar">Cerrar</button></div>
+</form></div>
+
 <style>
 #gate{position:fixed;inset:0;background:var(--g);color:#fff;display:none;align-items:center;justify-content:center;z-index:20;padding:24px}
 #gate.on{display:flex}
@@ -201,6 +259,7 @@ async function api(body){
 async function cargar(){
  if(!API||!PIN)return;const yo=++cargando;
  $('#estado').textContent='Actualizando…';
+ cargarCaja();
  try{
   const meses=[mover(mes,-1),mes,mover(mes,1)].join(',');
   const r=await fetch(API+'?pin='+encodeURIComponent(PIN)+'&meses='+meses);const j=await r.json();
@@ -225,6 +284,8 @@ function render(){
  $('#nota').textContent=F?'Entra: ganancia de Biorganics y rentas. Sale: gastos personales y obra.':'Solo cuenta lo del negocio. La ganancia es lo que puede pasar a la familia.';
  document.querySelectorAll('.btns button').forEach(b=>b.style.display=b.dataset.v===vista?'':'none');
  $('#rBox').style.display=F?'':'none';
+ $('#caja').style.display=!F&&caja?'':'none';
+ $('#cajaNota').style.display=!F&&cajaV1?'block':'none';
  const tiposVista=F?['retiro','obra','renta']:['venta','gasto','compra'];
  const rent=movs.filter(m=>m.tipo==='renta'&&m.mes===mes);
  const pagado={};rent.forEach(m=>pagado[m.local]=(pagado[m.local]||0)+(+m.monto||0));
@@ -260,6 +321,71 @@ function render(){
   lista.append(r);
  });
 }
+
+// ---- Caja (punto de venta): resumen que sube la caja a la hoja de Google (conector v2) ----
+let caja=null,cajaV1=false,cajaYo=0,cajaHora=0;
+const fmt2=n=>{n=Math.round((+n||0)*100)/100;return '$'+n.toLocaleString('es-MX',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
+const cant=n=>{n=Math.round((+n||0)*1000)/1000;return n.toLocaleString('es-MX',{maximumFractionDigits:3})};
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+function fila(titulo,sub,monto,clsM){
+ const r=mk('div','row'),t=mk('div','t');t.append(mk('b',null,titulo));if(sub)t.append(mk('small',null,sub));
+ r.append(t);if(monto!=null)r.append(mk('span','m'+(clsM?' '+clsM:''),monto));return r;
+}
+function lista(sel,arr,vacio,f){const l=$(sel);l.textContent='';if(!arr||!arr.length){l.append(mk('div','empty',vacio));return}arr.forEach(x=>l.append(f(x)))}
+async function cargarCaja(forzar){
+ if(!API||!PIN||vista!=='B')return;
+ if(!forzar&&Date.now()-cajaHora<15000)return;
+ const yo=++cajaYo;cajaHora=Date.now();
+ if(caja)$('#cjAct').textContent='Actualizando…';
+ try{
+  const r=await fetch(API+'?action=pos_resumen&pin='+encodeURIComponent(PIN)+'&dia='+hoy()+'&t='+Date.now());const j=await r.json();
+  if(yo!==cajaYo)return;
+  if(!j.ok){if(j.error==='pin')return;throw new Error(j.error||'error')}
+  if(!j.hoy||!j.mes){caja=null;cajaV1=true}else{caja=j;cajaV1=false}
+  pintarCaja();render();
+ }catch(e){if(yo===cajaYo){cajaHora=0;if(caja)$('#cjAct').textContent='No se pudo actualizar la caja. Revisa tu internet.'}}
+}
+function pintarCaja(){
+ const c=caja;if(!c)return;const h=c.hoy||{},m=c.mes||{};
+ const[,mm,dd]=String(c.dia||hoy()).split('-');
+ $('#cjHoyLbl').textContent='Vendido hoy en la caja · '+(+dd)+' '+MESES[+mm-1].slice(0,3);
+ $('#cjTot').textContent=fmt(h.total);
+ $('#cjNum').textContent=(h.ventas===1?'1 venta':(h.ventas||0)+' ventas')+(h.canceladas?' · '+h.canceladas+(h.canceladas===1?' cancelada':' canceladas'):'');
+ $('#cjEf').textContent=fmt(h.efectivo);$('#cjTa').textContent=fmt(h.tarjeta);$('#cjTr').textContent=fmt(h.transferencia);$('#cjCr').textContent=fmt(h.credito);
+ const me=$('#cjMes');me.textContent='En '+MESES[+mm-1]+': ';me.append(mk('b',null,fmt(m.total)),' en '+(m.ventas||0)+' ventas · utilidad ',mk('b',null,fmt(m.utilidad)));
+ const pc=c.porCobrar||{};$('#cjPcTot').textContent=fmt(pc.total);
+ lista('#cjPc',pc.clientes,'Nadie debe nada.',x=>fila(x.nombre,null,fmt2(x.saldo),'mal'));
+ const bajo=c.bajoMinimo||[];$('#cjBajoN').textContent=bajo.length?String(c.bajoMinimoTotal||bajo.length):'';
+ lista('#cjBajo',bajo,'Todo tiene existencia suficiente.',x=>fila(x.nombre,'Mínimo '+cant(x.minimo),'Quedan '+cant(x.existencia),'mal'));
+ lista('#cjUlt',c.ultimasVentas,'Todavía no hay ventas de la caja hoy.',x=>{const r=fila(x.cliente||'Público en general',x.hora+' · '+x.folio+(x.estado==='cancelada'?' · cancelada':''),fmt2(x.total),'in');if(x.estado==='cancelada')r.classList.add('cancel');return r});
+ lista('#cjTop',c.topMes,'Todavía no hay ventas este mes.',x=>fila(x.nombre,cant(x.cantidad)+' vendidos',fmt(x.importe)));
+ const hr=String(c.actualizado||'').slice(11,16),ul=String(c.ultimoLote||'');
+ $('#cjAct').textContent=(hr?'Actualizado a las '+hr+'. ':'')+(ul?'La caja subió datos por última vez el '+(+ul.slice(8,10))+' '+MESES[+ul.slice(5,7)-1].slice(0,3)+' a las '+ul.slice(11,16)+'.':'');
+}
+// Buscar en inventario (lo que la caja tiene en la hoja de Google)
+let invYo=0,invT=0;
+function abrirInv(){$('#invQ').value='';$('#invRes').textContent='';$('#invMsg').textContent='Escribe el nombre, la marca o el código.';$('#ov3').classList.add('on');setTimeout(()=>$('#invQ').focus(),50);buscarInv('')}
+const cerrarInv=()=>{$('#ov3').classList.remove('on');invYo++};
+async function buscarInv(q){
+ const yo=++invYo;$('#invMsg').textContent='Buscando…';
+ try{
+  const r=await fetch(API+'?action=pos_inventario&pin='+encodeURIComponent(PIN)+'&q='+encodeURIComponent(q)+'&t='+Date.now());const j=await r.json();
+  if(yo!==invYo)return;
+  if(!j.ok||!Array.isArray(j.productos)){$('#invMsg').textContent=j.error==='pin'?'PIN incorrecto.':'Falta actualizar el conector para ver el inventario.';$('#invRes').textContent='';return}
+  const ps=j.productos;$('#invMsg').textContent=ps.length?(ps.length>=50?'Primeros 50. Escribe más para afinar.':ps.length+(ps.length===1?' producto':' productos')):(q?'No se encontró nada con "'+q+'".':'Todavía no hay productos de la caja en la hoja.');
+  lista('#invRes',ps,'',p=>{
+   const r=mk('div','row inv-r'),t=mk('div','t');t.append(mk('b',null,p.nombre||p.id));
+   const s=mk('small');s.append(mk('b',null,fmt2(p.precio)));if(+p.mayoreo>0)s.append(' · mayoreo ',mk('b',null,fmt2(p.mayoreo)));s.append(' · '+(p.depto?p.depto+' · ':'')+p.id);t.append(s);
+   const bajo=+p.minimo>0&&+p.existencia<=+p.minimo,ex=mk('div','ex'+(bajo?' bajo':''));ex.append(mk('b',null,cant(p.existencia)),mk('small',null,(p.unidad&&p.unidad!=='pza'?p.unidad+' · ':'')+(bajo?'por acabarse':'en existencia')));
+   r.append(t,ex);return r;
+  });
+ }catch(e){if(yo===invYo)$('#invMsg').textContent='Sin conexión. Revisa tu internet.'}
+}
+$('#invQ').addEventListener('input',()=>{clearTimeout(invT);invT=setTimeout(()=>buscarInv($('#invQ').value.trim()),350)});
+$('#invForm').addEventListener('submit',e=>{e.preventDefault();clearTimeout(invT);buscarInv($('#invQ').value.trim())});
+$('#invAbrir').onclick=abrirInv;$('#invCerrar').onclick=cerrarInv;
+$('#ov3').addEventListener('click',e=>{if(e.target.id==='ov3')cerrarInv()});
+$('#cjRef').onclick=()=>cargarCaja(true);
 
 function misOpc(t){try{return JSON.parse(ls.get('fb_opc_'+t)||'[]')}catch(e){return[]}}
 function pintarChips(){
@@ -337,8 +463,8 @@ $('#gForm').addEventListener('submit',e=>{
  const p=$('#gPin').value.trim();if(!p){$('#gErr').textContent='Escribe el PIN.';return}
  PIN=p;ls.set('fb_pin',p);$('#gate').classList.remove('on');$('#gPin').value='';cargar();
 });
-$('#salir').onclick=()=>{ls.del('fb_pin');PIN='';movs=[];render();gate()};
-$('#vB').onclick=()=>{vista='B';ls.set('fb_vista','B');borrando=null;render()};
+$('#salir').onclick=()=>{ls.del('fb_pin');PIN='';movs=[];caja=null;cajaV1=false;cajaHora=0;render();gate()};
+$('#vB').onclick=()=>{vista='B';ls.set('fb_vista','B');borrando=null;render();cargarCaja()};
 $('#vF').onclick=()=>{vista='F';ls.set('fb_vista','F');borrando=null;render()};
 $('#prev').onclick=()=>{mes=mover(mes,-1);borrando=null;render();cargar()};
 $('#next').onclick=()=>{mes=mover(mes,1);borrando=null;render();cargar()};

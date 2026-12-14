@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto de venta Biorganics</title>
+<meta name="claude:search" content="Punto de venta para mostrador que funciona sin internet: cobro con lector de código de barras, inventario, clientes con crédito, cotizaciones, ticket de 58 mm y corte de caja. Se parece a eleventa o a una caja registradora en pantalla, en verde.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1A4E2B">
+<link rel="stylesheet" href="css/pos.css">
+</head>
+<body>
+<aside id="lateral">
+  <div class="marca"><img src="icon-192.png" alt="" width="36" height="36"><div><b>Biorganics</b><small id="caja-nombre">Punto de venta</small></div></div>
+  <nav id="nav" aria-label="Pantallas"></nav>
+  <div id="sync" class="sync gris"><span class="punto"></span><span>Cargando…</span></div>
+  <div id="reloj" class="reloj"></div>
+</aside>
+<main id="main"></main>
+<div id="avisos" aria-live="polite"></div>
+<div id="impresion" aria-hidden="true"></div>
+
+<script src="js/db.js" defer></script>
+<script src="js/core.js" defer></script>
+<script src="js/sync.js" defer></script>
+<script src="js/print.js" defer></script>
+<script src="js/ventas.js" defer></script>
+<script src="js/inventario.js" defer></script>
+<script src="js/clientes.js" defer></script>
+<script src="js/cotizaciones.js" defer></script>
+<script src="js/corte.js" defer></script>
+<script src="js/ajustes.js" defer></script>
+<script>
+// Reloj y registro del service worker (uso sin internet).
+setInterval(() => { const r = document.getElementById('reloj'); if (r) r.textContent = new Date().toLocaleString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }, 1000);
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw && nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller && window.POS && POS.ui) POS.ui.aviso('Hay una versión nueva. Se aplica al recargar (F5) cuando no haya venta en curso.', 'info', 8000);
+      });
+    });
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>
