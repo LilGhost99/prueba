@@ -1,6 +1,6 @@
 // Sincronización: manda la cola (outbox) al conector Apps Script cuando hay internet.
 (() => {
-  const API_FIJA = 'https://script.google.com/macros/s/AKfycbwwPKG_F0brh-lg3wTy08Bd3CuRWeLL4ks6RG5vGziEKFy6nWEwGSiqzcOH5L9rfNOxuQ/exec';
+  const API_FIJA = 'https://script.google.com/macros/s/AKfycbxJmI4oxdtZNfaVcK1FgiG_W69D7PgXhgzFu6E8SX6SSkN8V4ZonL82ibJq16zAsm4wPQ/exec';
   const LOTE = 20;
   const ATORADO = 5;            // intentos a partir de los cuales un item ya no frena a los demás
   const ESPERA_ATORADO = 120000; // los atorados se reintentan cada 2 min

@@ -1,6 +1,6 @@
 // Service worker: guarda la app en la compu para que abra sin internet.
 // Cambia VERSION en cada publicación para que las cajas tomen la nueva versión.
-const VERSION = 'pos-v2';
+const VERSION = 'pos-v3';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'css/pos.css',
   'js/db.js', 'js/core.js', 'js/sync.js', 'js/print.js', 'js/ventas.js', 'js/inventario.js',
