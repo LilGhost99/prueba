@@ -42,6 +42,7 @@
 .co-flujo tr.tot td{border-top:2px solid var(--g);border-bottom:0;padding-top:10px;font-size:17px;font-weight:700;color:var(--g)}
 .co-flujo tr.tot td:last-child{font-size:30px}
 .co-flujo .menos td:last-child{color:var(--rojo)}
+.co-fin{background:#eef4fb;color:#22508f;border:1px solid #cfdff3;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;margin:8px 0 0}
 .co-card-t{font-size:15px;margin:0 0 8px;color:var(--g)}
 .co-cerrada{display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 20px;text-align:center}
 .co-dif{font-size:22px;font-weight:700;padding:10px 14px;border-radius:10px;text-align:center}
@@ -116,7 +117,11 @@
   // Toma ventas/abonos/caja sin corteId desde el DÍA en que abrió el turno (no solo desde la hora):
   // así un abono o movimiento hecho entre un corte y la apertura del siguiente turno ese mismo día no se pierde.
   async function calcular(acc, ab) {
-    const dia0 = String(ab.desde).slice(0, 10);
+    let dia0 = String(ab.desde).slice(0, 10);
+    // También desde el día del último corte cerrado: así entra lo que se registró con la caja cerrada
+    // (p. ej. una devolución) aunque el turno se abra otro día.
+    const uc = await ultimoCorteDia(acc);
+    if (uc && uc < dia0) dia0 = uc;
     const [vs, as, cs] = await Promise.all([
       acc.rango('ventas', 'dia', dia0, TOPE),
       acc.rango('abonos', 'dia', dia0, TOPE),
@@ -163,6 +168,24 @@
   }
 
   const abierto = () => POS.db.cfg('corteAbierto', null);
+
+  // Día del último corte cerrado (config 'ultimoCorte'; si no está, se busca una vez en el store cortes).
+  async function ultimoCorteDia(acc) {
+    const r = await acc.get('config', 'ultimoCorte');
+    if (r && r.value && r.value.dia) return r.value.dia;
+    const cs = await acc.all('cortes');
+    let d = '';
+    for (const c of cs) if (c.dia > d) d = c.dia;
+    return d || null;
+  }
+
+  // Texto de lo que se anota en Finanzas al cerrar el turno.
+  function textoFinanzas(R, enviar) {
+    if (!enviar) return 'No se anota en Finanzas (el envío del corte está desactivado en Ajustes).';
+    const como = '(ventas de contado + abonos − devoluciones; el fiado se cuenta cuando lo abonan)';
+    if (R.cobrado < 0) return 'Se anota en Finanzas como gasto: ' + fmt(-R.cobrado) + ' de devoluciones ' + como;
+    return 'Se anota en Finanzas: ' + fmt(R.cobrado) + ' cobrado ' + como;
+  }
 
   // ---------- Abrir caja ----------
   function modalAbrir(nota) {
@@ -219,10 +242,13 @@
     const concepto = h('input', { type: 'text', maxlength: '120', placeholder: esSalida ? 'Ej. Pago a Agroquímicos del Centro, factura 123' : 'Ej. Cambio que trajo el dueño' });
     const clase = h('select', null, CLASES_SALIDA.map(([k, t]) => h('option', { value: k }, t)));
     const chk = h('input', { type: 'checkbox', style: { width: '20px', minHeight: '20px' } });
-    const chkL = h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px' } }, chk, 'Registrar también en Finanzas como gasto');
+    const chkAyuda = h('small', { class: 'muted', style: { display: 'block', marginLeft: '28px' } });
+    const chkL = h('div', null, h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px' } }, chk, 'Registrar también en Finanzas como gasto'), chkAyuda);
     const ajustarChk = () => {
       const puede = ['proveedor', 'gasto'].includes(clase.value);
-      chk.disabled = !puede; chk.checked = puede; chkL.style.opacity = puede ? '1' : '.5';
+      // Pago a proveedor: desmarcada, porque la entrada de mercancía (inventario) ya anota la compra en Finanzas.
+      chk.disabled = !puede; chk.checked = clase.value === 'gasto'; chkL.style.opacity = puede ? '1' : '.5';
+      chkAyuda.textContent = clase.value === 'proveedor' ? 'Márcala solo si no registraste la entrada de mercancía.' : '';
     };
     clase.addEventListener('change', ajustarChk);
     ajustarChk();
@@ -245,12 +271,12 @@
         const cl = esSalida ? clase.value : 'entrada';
         const reg = { dia: fecha.slice(0, 10), fecha, tipo, monto: v, concepto: c, clase: cl, corteId: null };
         const aFinanzas = esSalida && chk.checked && !chk.disabled;
-        await POS.db.tx(['caja', 'outbox'], 'readwrite', async (t) => {
-          const id = await t.put('caja', reg);
-          reg.id = id;
+        await POS.db.tx(['caja', 'outbox', 'config'], 'readwrite', async (t) => {
+          reg.folio = await POS.db.folio('S', t); // 'S-000001': no se repite al reinstalar (va en el respaldo)
+          reg.id = await t.put('caja', reg);
           if (aFinanzas) {
             await POS.db.encolar('finanzas', {
-              clave: 'pos-S-' + id, fecha: reg.dia, tipo: 'gasto', monto: v,
+              clave: 'pos-' + reg.folio, fecha: reg.dia, tipo: 'gasto', monto: v,
               concepto: (cl === 'proveedor' ? 'Pago a proveedor: ' : 'Gasto: ') + c + ' (caja POS)'
             }, t);
           }
@@ -356,6 +382,7 @@
             fila('+ Entradas', fmt(R.entradas)),
             fila('− Salidas', fmt(R.salidas), 'menos'),
             fila('Esperado en caja', fmt(R.esperado), 'tot'))),
+          h('p', { class: 'co-fin' }, textoFinanzas(R, enviarFin)),
           h('p', { class: 'co-nota' }, 'Turno desde ' + POS.fechaBonita(R.desde) + ' · ' + R.ventas.num + ' ventas · total vendido ' + fmt(R.ventas.total) +
             (R.ventas.canceladas ? ' · ' + R.ventas.canceladas + (R.ventas.canceladas === 1 ? ' cancelada' : ' canceladas') : ''))),
         h('div', null,
@@ -389,7 +416,8 @@
         esperado: S.esperado, contado, diferencia: r2(contado - S.esperado), nota: nota || '',
         // extras (no rompen el modelo): utilidad bruta estimada, lo cobrado (base de Finanzas), devoluciones, detalle de caja y conteo
         utilidad: S.utilidad, cobrado: S.cobrado, devoluciones: S.devoluciones,
-        movimientosCaja: S.movimientos.map((c) => ({ fecha: c.fecha, tipo: c.tipo, clase: c.clase || '', monto: c.monto, concepto: c.concepto })),
+        // Detalle de caja (incluye devoluciones con ventaId): así viajan al conector dentro de la acción 'corte'.
+        movimientosCaja: S.movimientos.map((c) => ({ folio: c.folio || '', fecha: c.fecha, tipo: c.tipo, clase: c.clase || '', monto: c.monto, concepto: c.concepto, ventaId: c.ventaId || '', devolucion: c.devolucion || 0 })),
         denominaciones: denominaciones || null
       };
       await t.put('cortes', corte);
@@ -397,12 +425,16 @@
       for (const a of S.registros.abonos) { a.corteId = id; await t.put('abonos', a); }
       for (const c of S.registros.caja) { c.corteId = id; await t.put('caja', c); }
       await t.put('config', { key: 'corteAbierto', value: null });
+      await t.put('config', { key: 'ultimoCorte', value: { id, dia: corte.dia, hasta } });
       await POS.db.encolar('corte', corte, t);
       // A Finanzas va lo COBRADO en el turno: ventas en efectivo + tarjeta + transferencia (no el crédito, que aún no
       // se cobra) + abonos cobrados en cualquier forma − devoluciones de ventas de cortes anteriores. Así el crédito se
-      // cuenta una sola vez: cuando el cliente paga. Si no hubo cobro (0 o negativo) no se manda fila.
+      // cuenta una sola vez: cuando el cliente paga. Si las devoluciones superan lo cobrado (cobrado < 0), se anota
+      // la diferencia como gasto para que la devolución no se pierda en Finanzas.
       if (enviarFin && S.cobrado > 0) {
         await POS.db.encolar('finanzas', { clave: 'pos-' + id, fecha: corte.dia, tipo: 'venta', monto: S.cobrado, concepto: 'Corte ' + id }, t);
+      } else if (enviarFin && S.cobrado < 0) {
+        await POS.db.encolar('finanzas', { clave: 'pos-' + id, fecha: corte.dia, tipo: 'gasto', monto: r2(-S.cobrado), concepto: 'Devoluciones ' + id }, t);
       }
     });
     POS.emit('turno-cambio');
@@ -418,10 +450,18 @@
     const otro = r2(num(v.pago.tarjeta) + num(v.pago.transferencia));
     if (ef + otro <= 0) return;
     const fecha = POS.ahora();
-    await POS.db.put('caja', {
-      dia: fecha.slice(0, 10), fecha, tipo: 'salida', monto: ef, clase: 'devolucion',
-      concepto: 'Devolución por cancelación de ' + v.id + (otro > 0 ? ' (tarjeta/transferencia ' + fmt(otro) + ', fuera de caja)' : ''),
-      ventaId: v.id, devolucion: r2(ef + otro), corteId: null
+    // Atómica: folio S y registro juntos; no duplica si ya existe una devolución de esa venta.
+    // Viaja al conector dentro del 'corte' (salidas + movimientosCaja) y a Finanzas restando de lo cobrado
+    // (o como gasto 'Devoluciones K-…' si el turno queda negativo). La cancelación en sí ya se encola en core.js.
+    await POS.db.tx(['caja', 'config'], 'readwrite', async (t) => {
+      const ya = (await t.rango('caja', 'dia', fecha.slice(0, 10), TOPE)).some((c) => c.ventaId === v.id);
+      if (ya) return;
+      const folio = await POS.db.folio('S', t);
+      await t.put('caja', {
+        folio, dia: fecha.slice(0, 10), fecha, tipo: 'salida', monto: ef, clase: 'devolucion',
+        concepto: 'Devolución por cancelación de ' + v.id + (otro > 0 ? ' (tarjeta/transferencia ' + fmt(otro) + ', fuera de caja)' : ''),
+        ventaId: v.id, devolucion: r2(ef + otro), corteId: null
+      });
     });
   }
 
@@ -566,6 +606,7 @@
       return;
     }
     const R = await calcular(POS.db, ab);
+    const enviarFin = await POS.db.cfg('enviarCorteFinanzas', true);
     if (yo !== pintando) return;
     el.textContent = '';
     if (String(ab.desde).slice(0, 10) < POS.hoy()) {
@@ -596,6 +637,7 @@
         kpi('Crédito (fiado)', fmt(R.ventas.credito), 'por cobrar'),
         kpi('Abonos cobrados', fmt(R.abonos.total), R.abonos.num ? 'efectivo ' + fmt(R.abonos.efectivo) + ' · otros ' + fmt(R.abonos.tarjeta + R.abonos.transferencia) : 'sin abonos'),
         kpi('Ticket promedio', fmt(R.ventas.num ? R.ventas.total / R.ventas.num : 0)))));
+    el.append(h('div', { class: 'co-fin' }, textoFinanzas(R, enviarFin)));
     el.append(tarjeta('Entradas y salidas de efectivo del turno',
       POS.ui.tabla([
         { t: 'Hora', v: (x) => POS.fechaBonita(x.fecha) },

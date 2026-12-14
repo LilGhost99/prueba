@@ -1,6 +1,6 @@
 // Service worker: guarda la app en la compu para que abra sin internet.
 // Cambia VERSION en cada publicación para que las cajas tomen la nueva versión.
-const VERSION = 'pos-v1';
+const VERSION = 'pos-v2';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'css/pos.css',
   'js/db.js', 'js/core.js', 'js/sync.js', 'js/print.js', 'js/ventas.js', 'js/inventario.js',
@@ -36,9 +36,11 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const c = await caches.open(VERSION);
     try {
-      const r = await fetch(req);
-      if (r && r.ok) c.put(req, r.clone());
-      return r;
+      // Si la red tarda más de 2.5 s (internet intermitente), abrir desde la copia guardada.
+      const red = fetch(req).then((r) => { if (r && r.ok) c.put(req, r.clone()); return r; });
+      const guardada = await c.match(req, { ignoreSearch: true });
+      if (!guardada) return await red;
+      return await Promise.race([red, new Promise((ok) => setTimeout(() => ok(guardada), 2500))]);
     } catch (err) {
       const m = await c.match(req, { ignoreSearch: true });
       if (m) return m;

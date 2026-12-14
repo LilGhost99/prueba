@@ -15,14 +15,27 @@
     return i;
   };
 
-  // POS.ui.confirmar deja el foco en la × del encabezado (Enter cancelaría): lo pasamos al botón de aceptar.
-  const preguntar = (texto, op) => {
+  // Confirmación con el foco en "No": un Enter de más (o un escaneo) no acepta por accidente.
+  const preguntarNo = (texto, op) => {
     const pr = POS.ui.confirmar(texto, op);
     setTimeout(() => {
-      const f = document.querySelector('.modal-fondo:last-of-type .acciones button.primario, .modal-fondo:last-of-type .acciones button.peligro');
+      const f = document.querySelector('.modal-fondo:last-of-type .acciones button:not(.primario):not(.peligro)');
       f && f.focus();
     }, 0);
     return pr;
+  };
+  // Parece un código de barras tecleado por el lector (y no una cantidad o un precio).
+  const pareceCodigo = (s, min = 8) => new RegExp('^\\d{' + min + ',}$').test(String(s || '').trim());
+  // Beep corto (WebAudio) para "código no encontrado".
+  let audio = null;
+  const beep = () => {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.08;
+      o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + 0.15);
+    } catch (e) { /* sin audio: no pasa nada */ }
   };
 
   // ---------- Estilos propios (prefijo v-) ----------
@@ -85,6 +98,13 @@
 .v-cobrar{grid-column:1/-1;flex-direction:row;justify-content:space-between;min-height:66px;font-size:24px;padding:8px 18px}
 .v-cobrar kbd{background:rgba(255,255,255,.22);font-size:13px}
 .v-cancelar{grid-column:1/-1;flex-direction:row;justify-content:space-between;min-height:46px;color:var(--rojo)}
+.v-bloqueo:focus{outline:none}
+.v-bloqueo{position:fixed;inset:0;z-index:80;background:rgba(10,20,12,.82);display:flex;align-items:center;justify-content:center;padding:20px}
+.v-bloqueo-caja{background:#fff;border-radius:16px;max-width:560px;padding:28px 30px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.v-bloqueo-caja h2{font-size:28px;color:var(--rojo);margin:6px 0 10px}
+.v-bloqueo-caja p{font-size:17px;margin:0 0 18px}
+.v-bloqueo-ico{font-size:54px;line-height:1}
+.v-bloqueo-caja button{min-height:50px;font-size:17px}
 /* Cobro */
 .v-cob-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;background:var(--g);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:14px}
 .v-cob-top small{display:block;font-size:14px;letter-spacing:.08em;font-weight:700;opacity:.85}
@@ -136,6 +156,7 @@
   let cola = Promise.resolve(); // procesa escaneos en orden aunque lleguen rápido
   let cobrando = false;
   let cargaP = null;
+  let bloqueada = false;        // true si la caja está abierta en otra ventana (ver BroadcastChannel abajo)
 
   const actual = () => tickets.find((t) => t.id === actualId) || null;
   const nombreDe = (id) => 'Ticket ' + String(id).replace(/^t/, '');
@@ -200,11 +221,12 @@
   function escribir(t) {
     clearTimeout(timers[t.id]);
     delete timers[t.id];
+    if (bloqueada) return Promise.resolve();   // otra ventana es la dueña de los borradores
     const op = vacio(t)
       ? POS.db.del('borradores', t.id)
       : POS.db.put('borradores', {
         id: t.id, nombre: t.nombre, clienteId: t.clienteId || null, cotizacionId: t.cotizacionId || null, nota: t.nota || '',
-        items: t.items.map((i) => ({ id: i.id, nombre: i.nombre, cant: i.cant, unidad: i.unidad || 'pza', precio: i.precio, nivel: i.nivel || 'menudeo', costo: i.costo || 0 })),
+        items: t.items.map((i) => ({ id: i.id, nombre: i.nombre, cant: i.cant, unidad: i.unidad || 'pza', precio: i.precio, nivel: i.nivel || 'menudeo', costo: i.costo || 0, ...(i.cot ? { cot: true } : {}) })),
         actualizado: t.actualizado || POS.ahora()
       });
     return op.catch((e) => { console.error(e); POS.ui.aviso('No se pudo guardar el ticket: ' + (e.message || e), 'error'); });
@@ -216,8 +238,9 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) guardarPendientes(); });
 
   // ---------- Reglas del ticket ----------
+  // Recalcula el precio según cantidad y cliente. No toca precios escritos a mano, de cotización ni artículos varios.
   function repreciar(t, it) {
-    if (it.nivel === 'manual' || it.id === 'VARIOS') return;
+    if (it.nivel === 'manual' || it.cot || it.id === 'VARIOS') return;
     const p = prods.get(it.id);
     if (!p) return;
     const r = POS.precioPara(p, POS.num(it.cant), t.cliente);
@@ -227,14 +250,11 @@
 
   async function agregar(prod, cant) {
     const t = actual();
-    if (!t || !prod) return;
+    if (!t || !prod || bloqueada) return;
     prods.set(prod.id, prod);
     if (cant == null && prod.granel) {
-      const u = prod.unidad && prod.unidad !== 'pza' ? prod.unidad : 'kg';
-      const v = await POS.ui.pedir('¿Cuántos ' + u + ' de ' + prod.nombre + '?', { titulo: 'Venta a granel', numerico: true, min: 0.001, valor: '1', si: 'Agregar' });
-      if (v == null) return enfocar();
-      cant = numCant(v);
-      if (!(cant > 0)) return enfocar();
+      cant = await pedirGranel(prod);
+      if (cant == null) return enfocar();
     }
     cant = r3(cant == null ? 1 : cant);
     let idx = t.items.findIndex((i) => i.id === prod.id && i.id !== 'VARIOS');
@@ -255,6 +275,24 @@
     enfocar();
   }
 
+  // Pide la cantidad de un producto a granel (0.001 a 999). Si el lector escanea dentro del modal,
+  // ese código se deja en cola para después y se vuelve a pedir la cantidad.
+  async function pedirGranel(prod) {
+    // Si el lector está a media lectura en el input, esperar a que termine (su Enter lo encola para después).
+    for (let i = 0; i < 10 && ui && ui.inp.value; i++) await new Promise((r) => setTimeout(r, 50));
+    const u = prod.unidad && prod.unidad !== 'pza' ? prod.unidad : 'kg';
+    let aviso = '';
+    for (;;) {
+      const v = await POS.ui.pedir((aviso ? aviso + ' ' : '') + '¿Cuántos ' + u + ' de ' + prod.nombre + '?', { titulo: 'Venta a granel', numerico: true, min: 0.001, valor: '1', si: 'Agregar' });
+      if (v == null) return null;
+      const t = String(v).trim();
+      if (pareceCodigo(t, 6)) { encolar(() => procesarTexto(t)); POS.ui.aviso('Se escaneó ' + t + ' mientras pedía la cantidad: se agregará después', 'info', 4000); aviso = ''; continue; }
+      const n = r3(numCant(t));
+      if (!/^\d{1,6}([.,]\d+)?$/.test(t) || !(n >= 0.001) || n > 999) { beep(); aviso = 'Cantidad no válida (de 0.001 a 999).'; continue; }
+      return n;
+    }
+  }
+
   // Interpreta lo escrito en el input: "7501234", "3*7501234", "3*" (cantidad para el siguiente) o un nombre.
   async function procesarTexto(texto) {
     let s = String(texto || '').trim();
@@ -271,6 +309,11 @@
     pintarEstado();
     const p = await POS.buscarCodigo(s);
     if (p) return agregar(p, cant);
+    if (pareceCodigo(s, 6)) {   // un escaneo que no existe no abre el buscador (si no, los siguientes escaneos caerían en él)
+      beep();
+      POS.ui.aviso('Código no encontrado: ' + s + ' · F10 para buscar · Ins para artículo varios', 'error', 5000);
+      return enfocar();
+    }
     const elegido = await buscarProducto(s);
     if (elegido) return agregar(elegido, cant);
     enfocar();
@@ -281,24 +324,46 @@
     return cola;
   }
 
-  function setCant(idx, valor) {
+  // Si en un editor cayó un escaneo, se restaura el valor y el código se agrega como producto.
+  function escaneoEnEditor(texto) {
+    render();
+    enfocar();
+    encolar(() => procesarTexto(texto));
+  }
+
+  async function setCant(idx, valor) {
     const t = actual(); const it = t && t.items[idx];
     if (!it) return;
-    const n = r3(numCant(valor));
-    if (!(n > 0)) { if (String(valor).trim() !== '' && n === 0) return borrar(idx); render(); return; }
+    const s = String(valor).trim();
+    if (pareceCodigo(s)) return escaneoEnEditor(s);
+    const n = r3(numCant(s));
+    if (!/^\d+([.,]\d+)?$/.test(s) || !(n >= 0)) { beep(); POS.ui.aviso('Cantidad no válida: "' + s + '"', 'error'); render(); return enfocar(); }
+    if (n === 0) return borrar(idx);
+    if (n > 999 && !(await preguntarNo('¿Seguro que son ' + POS.fmtCant(n) + ' de ' + it.nombre + '?', { titulo: 'Cantidad muy grande', si: 'Sí, ' + POS.fmtCant(n), no: 'No' }))) { render(); return enfocar(); }
+    if (!t.items.includes(it)) return;
     it.cant = n;
     repreciar(t, it);
-    sel = idx;
+    sel = t.items.indexOf(it);
     guardar(t, true);
     render();
     enfocar();
   }
 
-  function setPrecio(idx, valor) {
+  async function setPrecio(idx, valor) {
     const t = actual(); const it = t && t.items[idx];
     if (!it) return;
-    const n = POS.r2(POS.num(valor));
-    if (String(valor).trim() === '' || !(n >= 0)) { render(); return; }
+    const s = String(valor).trim();
+    if (pareceCodigo(s)) return escaneoEnEditor(s);
+    const n = POS.r2(POS.num(s));
+    if (!/^\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(s) || !(n >= 0)) { beep(); POS.ui.aviso('Precio no válido: "' + s + '"', 'error'); render(); return enfocar(); }
+    const p = prods.get(it.id);
+    const normal = POS.num(p ? p.precio : it.precio);
+    let duda = '';
+    if (n === 0) duda = '¿Dejar ' + it.nombre + ' en $0.00 (regalado)?';
+    else if (normal > 0 && n > normal * 10) duda = 'El precio ' + POS.fmt(n) + ' es más de 10 veces el normal (' + POS.fmt(normal) + '). ¿Es correcto?';
+    if (duda && !(await preguntarNo(duda, { titulo: 'Revisa el precio', si: 'Sí, ' + POS.fmt(n), no: 'No' }))) { render(); return enfocar(); }
+    if (!t.items.includes(it)) return;
+    idx = t.items.indexOf(it);
     it.precio = n;
     it.nivel = 'manual';
     if (POS.num(it.costo) > 0 && n < POS.num(it.costo)) POS.ui.aviso('Ojo: el precio quedó abajo del costo (' + POS.fmt(it.costo) + ')', 'info', 4000);
@@ -310,8 +375,9 @@
 
   function precioNormal(idx) {
     const t = actual(); const it = t && t.items[idx];
-    if (!it || it.nivel !== 'manual' || !prods.has(it.id)) return;
+    if (!it || !(it.nivel === 'manual' || it.cot) || !prods.has(it.id)) return;
     it.nivel = 'menudeo';
+    delete it.cot;
     repreciar(t, it);
     guardar(t, true);
     render();
@@ -444,7 +510,7 @@
       if (tickets.length > 1) { const otro = tickets.find((x) => x !== t); cambiarA(otro.id); }
       return enfocar();
     }
-    const ok = await preguntar('¿Cancelar ' + t.nombre + '? Se quitarán ' + t.items.length + ' producto(s)' + (t.cliente ? ' y el cliente ' + t.cliente.nombre : '') + '.',
+    const ok = await POS.ui.confirmar('¿Cancelar ' + t.nombre + '? Se quitarán ' + t.items.length + ' producto(s)' + (t.cliente ? ' y el cliente ' + t.cliente.nombre : '') + '.',
       { titulo: 'Cancelar ticket', si: 'Sí, cancelar ticket', no: 'No', peligro: true });
     if (!ok) return enfocar();
     vaciar(t);
@@ -586,7 +652,7 @@
 
   // ---------- Cobro ----------
   async function cobrar() {
-    if (cobrando || POS.ui.hayModal()) return;
+    if (cobrando || POS.ui.hayModal() || bloqueada) return;
     const t = actual();
     if (!t) return;
     if (!t.items.length) { POS.ui.aviso('El ticket está vacío: escanea un producto', 'info'); return enfocar(); }
@@ -673,7 +739,19 @@
       const btnNo = h('button', { type: 'button', onclick: () => m.cerrar() }, 'Regresar (Esc)');
 
       async function confirmar() {
-        if (envio) return;
+        if (envio || bloqueada) return;
+        // Un monto de 8+ dígitos casi seguro es un código escaneado dentro del campo.
+        const malo = [[ef, 'Efectivo'], [tj, 'Tarjeta'], [tr, 'Transferencia'], [cr, 'Crédito']]
+          .find(([x]) => x && (pareceCodigo(x.value) || Math.floor(POS.num(x.value)) >= 1e7));
+        if (malo) {
+          const [x, nombre] = malo;
+          beep();
+          if (x === ef) { tocado = false; x.value = dos(Math.max(0, total - otrosDe({ ...leer(), efectivo: 0 }))); } else x.value = '';
+          if (x !== ef) otroCambia(); else actualizar();
+          err.textContent = 'El monto en ' + nombre + ' parecía un código escaneado; se borró. Revisa y vuelve a cobrar.';
+          x.focus();
+          return;
+        }
         const p = leer();
         const otros = otrosDe(p);
         const pagado = r2(p.efectivo + otros);
@@ -682,7 +760,7 @@
         if (p.credito > 0) {
           const lim = POS.num(c.limite), nuevo = r2(POS.num(c.saldo) + p.credito);
           if (lim > 0 && nuevo > lim + 0.005) {
-            const si = await preguntar(c.nombre + ' quedaría debiendo ' + POS.fmt(nuevo) + ' y su límite es ' + POS.fmt(lim) +
+            const si = await preguntarNo(c.nombre + ' quedaría debiendo ' + POS.fmt(nuevo) + ' y su límite es ' + POS.fmt(lim) +
               ' (lo rebasa por ' + POS.fmt(nuevo - lim) + '). ¿Vender a crédito de todos modos?', { titulo: 'Límite de crédito rebasado', si: 'Sí, vender a crédito', no: 'No' });
             if (!si) { cr.focus(); return; }
           }
@@ -821,6 +899,7 @@
         cli, cot, btns)));
 
     inp.addEventListener('keydown', (e) => {
+      if (bloqueada) { e.preventDefault(); e.stopPropagation(); return; }
       if (e.key !== 'Enter' || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       e.stopPropagation();
@@ -900,6 +979,7 @@
       }
       const nv = NIVEL[it.nivel] || NIVEL.menudeo;
       const pillNivel = it.id === 'VARIOS' ? h('span', { class: 'muted' }, 'Varios')
+        : it.cot ? h('span', p ? { class: 'pill v-clic v-esp', title: 'Precio de la cotización (no cambia solo). Clic para usar el precio actual', onclick: () => precioNormal(idx) } : { class: 'pill v-esp' }, 'Cotizado')
         : h('span', it.nivel === 'manual' && p
           ? { class: 'pill v-clic ' + nv[1], title: 'Clic para volver al precio normal', onclick: () => precioNormal(idx) }
           : { class: 'pill ' + nv[1] }, nv[0]);
@@ -956,13 +1036,14 @@
   }
 
   function enfocar() {
-    if (!ui || POS.pantallaActual() !== 'ventas' || POS.ui.hayModal()) return;
+    if (!ui || POS.pantallaActual() !== 'ventas' || POS.ui.hayModal() || bloqueada) return;
     ui.inp.focus();
   }
 
   // ---------- Teclas ----------
   function atajos(e) {
     if (!ui) return false;
+    if (bloqueada) return true;
     const k = e.key;
     const enMain = e.target === ui.inp;
     const enOtroCampo = !enMain && e.target && e.target.matches && e.target.matches('input, textarea, select');
@@ -1019,7 +1100,7 @@
         if (!t) { POS.ir('ventas'); POS.ui.aviso('Ya hay ' + MAX + ' tickets abiertos. Cobra o cancela uno para cargar la cotización.', 'error', 5000); return; }
         t.items = c.items.filter((i) => i && i.id && POS.num(i.cant) > 0).map((i) => ({
           id: i.id, nombre: i.nombre, cant: r3(POS.num(i.cant)), unidad: i.unidad || 'pza', precio: POS.r2(i.precio),
-          nivel: i.nivel || 'manual', costo: POS.r2(i.costo != null ? i.costo : (prods.get(i.id) || {}).costo)
+          nivel: i.nivel || 'manual', costo: POS.r2(i.costo != null ? i.costo : (prods.get(i.id) || {}).costo), cot: true
         }));
         t.cotizacionId = c.id || null;
         t.cliente = await leerCliente(c.clienteId);
@@ -1035,6 +1116,53 @@
       POS.ui.aviso('Cotización ' + (c.id || '') + ' cargada en ' + t.nombre + '. Revisa y cobra con F12.', 'ok', 4000);
     } catch (e) { console.error(e); POS.ui.aviso('No se pudo cargar la cotización: ' + (e.message || e), 'error'); }
   });
+
+  // ---------- Una sola ventana de caja ----------
+  // Si se abre una segunda ventana/pestaña, la nueva se bloquea (las dos compartirían los mismos borradores).
+  // "Usar esta ventana" la desbloquea, recarga los tickets guardados y bloquea a las demás.
+  const yo = Date.now() + Math.random();
+  let confirmada = false;
+  let capa = null;
+  const canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('pos-ventas') : null;
+  function bloquear(texto) {
+    if (bloqueada) { if (capa && texto) capa.querySelector('p').textContent = texto; return; }
+    guardarPendientes();
+    bloqueada = true;
+    POS._ticketSucio = false;
+    for (let i = 0; i < 5 && POS.ui.hayModal(); i++) POS.ui.cerrarModal();
+    const btn = h('button', { class: 'primario', onclick: () => tomar(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); } }, 'Usar esta ventana (clic)');
+    capa = h('div', { class: 'v-bloqueo', role: 'alertdialog', 'aria-modal': 'true', tabindex: '-1' },
+      h('div', { class: 'v-bloqueo-caja' },
+        h('div', { class: 'v-bloqueo-ico', 'aria-hidden': 'true' }, '⚠'),
+        h('h2', null, 'La caja ya está abierta en otra ventana'),
+        h('p', null, texto || 'Para no mezclar ventas, cobra en la otra ventana y cierra esta.'),
+        btn));
+    document.body.append(capa);
+    // El foco va a la capa y no al botón: un Enter del lector no debe "robar" la caja a la otra ventana.
+    setTimeout(() => capa && capa.focus(), 0);
+  }
+  async function tomar() {
+    if (canal) canal.postMessage({ tipo: 'tomar', yo });
+    confirmada = true;
+    bloqueada = false;
+    if (capa) { capa.remove(); capa = null; }
+    for (const k of Object.keys(timers)) { clearTimeout(timers[k]); delete timers[k]; }
+    tickets = []; cargaP = null; actualId = null; sel = -1; cantPendiente = null;
+    await cargar();
+    render();
+    enfocar();
+  }
+  if (canal) {
+    canal.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.yo === yo) return;
+      if (d.tipo === 'hola' && !bloqueada && (confirmada || yo < d.yo)) canal.postMessage({ tipo: 'aqui', yo });
+      else if (d.tipo === 'aqui' && !confirmada) bloquear();
+      else if (d.tipo === 'tomar') bloquear('Se eligió usar la caja en otra ventana. Esta quedó bloqueada para no mezclar ventas.');
+    };
+    canal.postMessage({ tipo: 'hola', yo });
+    setTimeout(() => { if (!bloqueada) confirmada = true; }, 700);
+  }
 
   POS.pantalla('ventas', {
     titulo: 'Ventas', tecla: 'F1', icono: '🛒',

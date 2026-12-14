@@ -156,6 +156,14 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
     return out;
   }
 
+  // Guarda un movimiento de inventario y (opcional) lo encola para subir el kardex a Sheets.
+  // clave estable: fecha + producto + id local autoincremental.
+  async function registrarMov(t, mov, subir = true) {
+    const id = await t.put('movimientos', mov);
+    if (subir) await POS.db.encolar('movimiento', Object.assign({ clave: 'mov-' + String(mov.fecha || '').replace(/\D/g, '') + '-' + mov.productoId + '-' + id }, mov), t);
+    return id;
+  }
+
   // ---------- Pantalla principal ----------
   const est = { todos: [], texto: '', depto: '', bajo: false, sinPrecio: false, inactivos: false, orden: 'nombre', dir: 1, sel: 0, vis: [], sucio: true };
   const ui = {};
@@ -488,7 +496,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
             if (!nuevo && ya) q.existencia = n(ya.existencia); // no pisar ventas hechas mientras se editaba
             await t.put('productos', q);
             if (nuevo && q.inventariable && q.existencia) {
-              await t.put('movimientos', { dia: q.actualizado.slice(0, 10), fecha: q.actualizado, productoId: id, nombre, cant: q.existencia, tipo: 'ajuste', ref: '', costo: q.costo, nota: 'Existencia inicial', existenciaDespues: q.existencia });
+              await registrarMov(t, { dia: q.actualizado.slice(0, 10), fecha: q.actualizado, productoId: id, nombre, cant: q.existencia, tipo: 'ajuste', ref: '', costo: q.costo, nota: 'Existencia inicial', existenciaDespues: q.existencia });
             }
             await POS.db.encolar('producto', q, t);
           });
@@ -590,7 +598,8 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
         if (e.key === 'Insert') { e.preventDefault(); alta(); return; }
         if (e.key === 'Enter') {
           e.preventDefault();
-          if (mostrado !== inp.value) { if (!(await buscar(inp.value))) return; }
+          for (let k = 0; k < 8 && mostrado !== inp.value; k++) await buscar(inp.value);
+          if (mostrado !== inp.value) return;
           elegir(lista[sel]);
         }
       });
@@ -683,7 +692,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
               if (costo !== r2(p.costo)) p.costo = costo;
               p.actualizado = fecha;
               await t.put('productos', p);
-              await t.put('movimientos', { dia, fecha, productoId: p.id, nombre: p.nombre, cant, tipo: 'entrada', ref: folio, costo, nota: [proveedor, obs].filter(Boolean).join(' · '), existenciaDespues: n(p.existencia) });
+              await registrarMov(t, { dia, fecha, productoId: p.id, nombre: p.nombre, cant, tipo: 'entrada', ref: folio, costo, nota: [proveedor, obs].filter(Boolean).join(' · '), existenciaDespues: n(p.existencia) });
               await POS.db.encolar('producto', p, t);
             }
             if (fin && tot > 0) {
@@ -759,7 +768,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
             const fecha = POS.ahora();
             q.existencia = v; q.actualizado = fecha;
             await t.put('productos', q);
-            await t.put('movimientos', { dia: fecha.slice(0, 10), fecha, productoId: q.id, nombre: q.nombre, cant: cambio, tipo: 'ajuste', ref: '', costo: n(q.costo), nota: motivo.value.trim() || 'Ajuste', existenciaDespues: v });
+            await registrarMov(t, { dia: fecha.slice(0, 10), fecha, productoId: q.id, nombre: q.nombre, cant: cambio, tipo: 'ajuste', ref: '', costo: n(q.costo), nota: motivo.value.trim() || 'Ajuste', existenciaDespues: v });
             await POS.db.encolar('producto', q, t);
             res = q;
           });
@@ -866,7 +875,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
                 if (d === 0) continue;
                 q.existencia = v; q.actualizado = fecha;
                 await t.put('productos', q);
-                await t.put('movimientos', { dia: fecha.slice(0, 10), fecha, productoId: id, nombre: q.nombre, cant: d, tipo: 'ajuste', ref: '', costo: n(q.costo), nota, existenciaDespues: v });
+                await registrarMov(t, { dia: fecha.slice(0, 10), fecha, productoId: id, nombre: q.nombre, cant: d, tipo: 'ajuste', ref: '', costo: n(q.costo), nota, existenciaDespues: v });
                 await POS.db.encolar('producto', q, t);
                 guardados++;
               }
@@ -1030,13 +1039,36 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
 
   // --- Conversión de celdas ---
   const texto = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-  const numero = (v) => {
+  // coma=true: formato "1.234,50" (coma decimal, punto de miles).
+  const numero = (v, coma) => {
     if (typeof v === 'number') return isFinite(v) ? v : undefined;
     if (typeof v === 'boolean') return undefined;
     const s = String(v == null ? '' : v).trim();
     if (!s || !/\d/.test(s)) return undefined;
+    if (coma) { const x = parseFloat(s.replace(/[$\s]/g, '').replace(/\./g, '').replace(',', '.')); return isFinite(x) ? x : undefined; }
     return POS.num(s);
   };
+  const RX_EU = [/^-?\d{1,3}(\.\d{3})*,\d{1,2}$/, /^-?\d+,\d{1,2}$/];
+  const RX_US = [/^-?\d{1,3}(,\d{3})+(\.\d+)?$/, /^-?\d+\.\d+$/];
+  // Por columna: ¿la coma es separador decimal? (sep ';' sin señales de formato 1,234.50, o valores tipo 12,50 / 1.234,50)
+  function detectarDecimales(filas, filaEnc, sep) {
+    const ancho = Math.max(0, ...filas.slice(filaEnc, filaEnc + 200).map((f) => f.length));
+    const out = [];
+    for (let c = 0; c < ancho; c++) {
+      let eu = 0, us = 0, conComa = 0;
+      for (let r = filaEnc + 1; r < Math.min(filas.length, filaEnc + 1001); r++) {
+        const v = (filas[r] || [])[c];
+        if (typeof v !== 'string' || !v) continue;
+        const s = v.replace(/[$\s]/g, '');
+        if (!/^-?[\d.,]+$/.test(s)) continue;
+        if (s.includes(',')) conComa++;
+        if (RX_EU.some((x) => x.test(s))) eu++;
+        else if (RX_US.some((x) => x.test(s))) us++;
+      }
+      out.push(eu > us || (sep === ';' && us === 0 && conComa > 0));
+    }
+    return out;
+  }
   function limpiarCodigo(v) {
     if (typeof v === 'number') return isFinite(v) ? (Number.isInteger(v) ? v.toFixed(0) : String(v)) : '';
     let s = String(v == null ? '' : v).trim();
@@ -1066,7 +1098,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
     return 'pza';
   };
 
-  function interpretar(fila, mapeo) {
+  function interpretar(fila, mapeo, decComa) {
     const d = {};
     for (let c = 0; c < mapeo.length; c++) {
       const campo = mapeo[c];
@@ -1076,7 +1108,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
       switch (campo) {
         case 'id': { const x = limpiarCodigo(v); if (x) d.id = x; break; }
         case 'nombre': case 'marca': case 'depto': { const x = texto(v); if (x) d[campo] = x; break; }
-        case 'costo': case 'precio': case 'mayoreo': case 'mayoreoDesde': case 'existencia': case 'minimo': { const x = numero(v); if (x !== undefined) d[campo] = r2(x); break; }
+        case 'costo': case 'precio': case 'mayoreo': case 'mayoreoDesde': case 'existencia': case 'minimo': { const x = numero(v, decComa && decComa[c]); if (x !== undefined) d[campo] = r2(x); break; }
         case 'tipo': { const x = tipoVenta(v); if (x) { d.granel = x.granel; if (x.unidad) d.unidadTipo = x.unidad; } break; }
         case 'unidad': { const x = unidadDe(v); if (x) d.unidad = x; break; }
         case 'inventariable': case 'activo': { const x = siNo(v); if (x !== undefined) d[campo] = x; break; }
@@ -1124,7 +1156,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
     for (let r = filaEnc + 1; r < filas.length; r++) {
       const f = filas[r];
       if (!f || !f.some((v) => v !== '' && v != null)) continue;
-      const d = interpretar(f, mapeo);
+      const d = interpretar(f, mapeo, op.decComa);
       if (!d.id && (!d.nombre || /^(total|suma|gran total)\b/i.test(d.nombre))) continue; // renglones de totales, notas o vacíos
       const num = r + 1 + offset;
       const antes = d.id ? existentes.get(d.id) || null : null;
@@ -1185,6 +1217,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
     }
     if (campo !== '' || fila.length) { fila.push(campo); filas.push(fila); }
     for (const f of filas) for (let k = 0; k < f.length; k++) f[k] = f[k].trim();
+    filas.sep = sep;
     return filas;
   }
 
@@ -1224,7 +1257,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
       const txt = decodificar(b);
       if (!/^\s*</.test(txt) || ext === 'csv' || ext === 'txt' || ext === 'tsv') {
         const filas = parseCSV(txt);
-        return { hojas: ['Hoja 1'], leer: () => ({ filas, offset: 0 }) };
+        return { hojas: ['Hoja 1'], leer: () => ({ filas, offset: 0, sep: filas.sep }) };
       }
     }
     if (!['xlsx', 'xls', 'xlsm', 'ods', 'htm', 'html'].includes(ext) && !esZip && !esOle) throw new Error('Formato no reconocido. Usa .xlsx, .xls o .csv.');
@@ -1245,7 +1278,11 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
       const cods = await reservarCodigos(sinCodigo.length, ocupados);
       sinCodigo.forEach((it, k) => { it.d.id = cods[k]; });
     }
-    const res = { nuevos: 0, actualizados: 0, movimientos: 0, total: aplicar.length };
+    const res = { nuevos: 0, actualizados: 0, movimientos: 0, total: aplicar.length, ids: items.filter((i) => i.estado !== 'error' && i.d.id).map((i) => i.d.id) };
+    // Movimientos al kardex de Sheets solo si son pocos (≤200) para no saturar la cola.
+    const conMov = aplicar.filter((it) => it.p && it.p.inventariable !== false && r2(n(it.p.existencia) - (it.antes ? n(it.antes.existencia) : 0)) !== 0).length;
+    const subirMovs = conMov <= LOTE;
+    res.movsSubidos = subirMovs;
     const nota = 'Importación' + (nombreArchivo ? ' de ' + nombreArchivo : '');
     for (let k = 0; k < aplicar.length; k += LOTE) {
       const lote = aplicar.slice(k, k + LOTE);
@@ -1261,7 +1298,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
           await t.put('productos', p);
           const dif = r2(n(p.existencia) - (antes ? n(antes.existencia) : 0));
           if (dif !== 0 && p.inventariable !== false) {
-            await t.put('movimientos', { dia, fecha, productoId: p.id, nombre: p.nombre, cant: dif, tipo: 'importacion', ref: '', costo: n(p.costo), nota, existenciaDespues: n(p.existencia) });
+            await registrarMov(t, { dia, fecha, productoId: p.id, nombre: p.nombre, cant: dif, tipo: 'importacion', ref: '', costo: n(p.costo), nota, existenciaDespues: n(p.existencia) }, subirMovs);
             parcial.movimientos++;
           }
           await POS.db.encolar('producto', p, t);
@@ -1279,7 +1316,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
   // --- Interfaz del importador ---
   async function importador() {
     estilos();
-    let ocupado = false, libro = null, hoja = 0, filas = [], offset = 0, filaEnc = 0, mapeo = [], an = null, existentes = new Map(), archivo = '';
+    let sepArchivo, ocupado = false, libro = null, hoja = 0, filas = [], offset = 0, filaEnc = 0, mapeo = [], an = null, existentes = new Map(), archivo = '';
     const op = { existencias: true, precios: true, generar: false };
 
     const inpArchivo = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.txt,.xlsm,.ods' });
@@ -1318,12 +1355,15 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
     }
     function elegirHoja(i) {
       hoja = i;
-      ({ filas, offset } = libro.leer(i));
+      let sep;
+      ({ filas, offset, sep } = libro.leer(i));
+      sepArchivo = sep;
       filaEnc = detectarEncabezados(filas);
       mapeo = proponerMapeo(filas[filaEnc] || []);
       recalcular();
     }
     function recalcular() {
+      op.decComa = detectarDecimales(filas, filaEnc, sepArchivo);
       an = analizar(filas, filaEnc, mapeo, existentes, op, offset);
       pintarPaso2();
     }
@@ -1362,6 +1402,9 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
           h('b', { title: cabTxt }, cabTxt || 'Columna ' + (c + 1)), sel, h('small', { title: ej }, ej ? 'Ej.: ' + ej : '(vacía)')));
       }
       paso2.append(h('h3', null, 'Columnas'), h('p', { class: 'muted', style: { margin: '2px 0', fontSize: '13px' } }, 'Revisa qué dato trae cada columna del archivo. Corrige con las listas si algo no cuadra.'), grid);
+      const NUMS = ['costo', 'precio', 'mayoreo', 'mayoreoDesde', 'existencia', 'minimo'];
+      const colsComa = mapeo.map((k, i) => (NUMS.includes(k) && op.decComa[i] ? texto(enc[i]) || 'Columna ' + (i + 1) : '')).filter(Boolean);
+      if (colsComa.length) paso2.append(h('p', { class: 'muted', style: { fontSize: '13px', margin: '2px 0' } }, 'Decimales con coma detectados (12,50 = 12.50) en: ' + colsComa.join(', ') + '.'));
       const falta = [];
       if (!mapeo.includes('id') && !op.generar) falta.push('Código');
       if (!mapeo.includes('nombre')) falta.push('Descripción');
@@ -1446,6 +1489,7 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
             h('h3', null, 'Importación terminada'),
             h('p', null, miles(res.nuevos) + ' productos nuevos, ' + miles(res.actualizados) + ' actualizados, ' + miles(res.movimientos) + ' movimientos de existencia registrados' + (c.error ? ', ' + miles(c.error) + ' renglones con error no se importaron' : '') + '. (' + seg + ' s)'),
             h('p', { class: 'muted' }, 'Los productos se subirán a Google Sheets poco a poco cuando haya internet.')),
+            notaMayoreo(res),
             h('div', { class: 'acciones' }, h('button', { type: 'button', class: 'primario', onclick: () => m.cerrar() }, 'Listo')));
           enfocar(paso2.querySelector('button.primario'), false);
           POS.ui.aviso('Importación lista: ' + miles(res.nuevos) + ' nuevos, ' + miles(res.actualizados) + ' actualizados', 'ok', 5000);
@@ -1460,6 +1504,46 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
         }
       });
     }
+    // Si el archivo trae mayoreo pero no "mayoreo desde", ofrece ponerlo general a los importados con mayoreo.
+    function notaMayoreo(res) {
+      if (!mapeo.includes('mayoreo')) return null;
+      const conMay = an.items.filter((it) => it.p && n(it.p.mayoreo) > 0 && !n(it.p.mayoreoDesde));
+      if (!conMay.length) return null;
+      const inp = numInp('', { placeholder: 'Ej. 6', style: { width: '110px' }, 'aria-label': 'Mayoreo desde general' });
+      const msg = h('span', { class: 'muted' });
+      const btn = h('button', { type: 'button', class: 'chico secundario' }, 'Aplicar a ' + miles(conMay.length) + ' productos');
+      btn.addEventListener('click', async () => {
+        const v = r2(inp.value);
+        if (!(v > 0)) { msg.textContent = 'Escribe una cantidad mayor a cero.'; return inp.focus(); }
+        btn.disabled = true; inp.disabled = true;
+        const ids = new Set(res.ids || []);
+        const lista = conMay.map((it) => it.d.id).filter((id) => id && ids.has(id));
+        let hechos = 0;
+        try {
+          for (let k = 0; k < lista.length; k += LOTE) {
+            const lote = lista.slice(k, k + LOTE);
+            await POS.db.tx(['productos', 'outbox'], 'readwrite', async (t) => {
+              const fecha = POS.ahora();
+              for (const id of lote) {
+                const q = await t.get('productos', id);
+                if (!q || !(n(q.mayoreo) > 0) || n(q.mayoreoDesde) === v) continue;
+                q.mayoreoDesde = v; q.actualizado = fecha;
+                await t.put('productos', q);
+                await POS.db.encolar('producto', q, t);
+                hechos++;
+              }
+            });
+            await ceder();
+          }
+        } catch (e) { msg.textContent = 'Error: ' + e.message; btn.disabled = false; inp.disabled = false; return; }
+        POS.emit('producto-cambio');
+        msg.textContent = 'Listo: mayoreo desde ' + POS.fmtCant(v) + ' en ' + miles(hechos) + ' productos.';
+      });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); btn.click(); } });
+      return h('div', { class: 'inv-aviso', style: { marginTop: '10px' } },
+        h('p', { style: { margin: '0 0 6px' } }, "El mayoreo solo se aplica a clientes marcados como mayoreo. Si quieres que aplique por cantidad, captura 'Mayoreo desde' en cada producto o aquí:"),
+        h('div', { class: 'inv-checks', style: { alignItems: 'center' } }, inp, btn, msg));
+    }
     return m;
   }
 
@@ -1468,6 +1552,6 @@ button.inv-kpi{text-align:left;font-weight:400;min-height:0}
   POS.inventario = {
     editar, elegirProducto, entrada, ajustar, conteo, kardex, importar: importador, exportarCSV,
     // Para pruebas y para otros módulos:
-    _imp: { parseCSV, decodificar, detectarEncabezados, proponerMapeo, campoDeEncabezado, interpretar, analizar, combinar, aplicarImportacion, leerLibro, cargarXLSX, reservarCodigos }
+    _imp: { detectarDecimales, numero, parseCSV, decodificar, detectarEncabezados, proponerMapeo, campoDeEncabezado, interpretar, analizar, combinar, aplicarImportacion, leerLibro, cargarXLSX, reservarCodigos }
   };
 })();

@@ -276,7 +276,7 @@
   // Cancela una venta: regresa existencias y crédito.
   POS.cancelarVenta = async (ventaId, motivo) => {
     let venta;
-    await POS.db.tx(['ventas', 'productos', 'movimientos', 'clientes', 'outbox'], 'readwrite', async (t) => {
+    await POS.db.tx(['ventas', 'productos', 'movimientos', 'clientes', 'outbox', 'cotizaciones'], 'readwrite', async (t) => {
       venta = await t.get('ventas', ventaId);
       if (!venta) throw new Error('No existe la venta');
       if (venta.estado === 'cancelada') throw new Error('La venta ya estaba cancelada');
@@ -296,6 +296,10 @@
         const c = await t.get('clientes', venta.clienteId);
         if (c) { c.saldo = POS.r2(POS.num(c.saldo) - venta.pago.credito); c.actualizado = fecha; await t.put('clientes', c); await POS.db.encolar('cliente', c, t); }
       }
+      if (venta.cotizacionId) {
+        const c = await t.get('cotizaciones', venta.cotizacionId);
+        if (c && c.ventaId === venta.id) { c.estado = 'abierta'; c.ventaId = null; await t.put('cotizaciones', c); await POS.db.encolar('cotizacion', c, t); }
+      }
       await POS.db.encolar('cancelacion', { id: venta.id, canceladaEn: fecha, motivo: venta.motivo }, t);
     });
     POS.emit('producto-cambio');
@@ -312,12 +316,15 @@
     document.addEventListener('keydown', (e) => {
       if (e.defaultPrevented) return;
       if (e.key === 'Escape' && POS.ui.hayModal()) { e.preventDefault(); POS.ui.cerrarModal(); return; }
-      if (POS.ui.hayModal()) return;
+      // Con un modal abierto, las F no deben llegar al navegador (F3 buscar, F6 barra de direcciones, F12 DevTools…).
+      if (POS.ui.hayModal()) { if (/^F([1-46-9]|1[02])$/.test(e.key)) e.preventDefault(); return; }
       const p = pantallas[actual];
       if (p && typeof p.atajos === 'function' && p.atajos(e)) { e.preventDefault(); return; }
       for (const id of orden) {
         if (pantallas[id].tecla && pantallas[id].tecla === e.key) { e.preventDefault(); POS.ir(id); return; }
       }
+      // Teclas F sin uso: que no abran ayuda, búsqueda ni barra de direcciones (se dejan F5 recargar y F11 pantalla completa).
+      if (/^F([1-46-9]|1[02])$/.test(e.key)) e.preventDefault();
     });
     window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (pantallas[id] && id !== actual) POS.ir(id); });
     const negocio = await POS.db.cfg('negocio', null);

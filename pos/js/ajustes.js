@@ -160,19 +160,50 @@
   }
 
   async function restaurarGoogle() {
-    const ok = await POS.ui.confirmar('Se bajan los productos y clientes de la hoja de Google. Los que ya existan aquí se actualizan con los de Google. Las ventas no se tocan. ¿Continuar?', { si: 'Traer de Google' });
+    // Primero se sube lo pendiente: si no, lo de Google estaría atrasado respecto a esta caja.
+    const pendientes = await POS.db.count('outbox');
+    if (pendientes) {
+      POS.ui.aviso('Antes de traer datos de Google hay que subir lo pendiente (' + pendientes + '). Conéctate a internet y usa "Sincronizar ahora"; si algo no sube, revisa "Ver pendientes".', 'error', 8000);
+      return;
+    }
+    const ok = await POS.ui.confirmar('Se bajan los productos y clientes de la hoja de Google y se ajustan los folios para no repetir números. Las ventas no se tocan. ¿Continuar?', { si: 'Traer de Google' });
     if (!ok) return;
     try {
       POS.ui.aviso('Descargando…', 'info');
       const j = await POS.sync.snapshot();
       const prods = j.productos || [], clis = j.clientes || [];
+      // Folios: seguir después del mayor (el de aquí o el de Google) para no repetir V-000001, etc.
+      const remotos = j.folios || {};
+      await POS.db.tx(['config'], 'readwrite', async (t) => {
+        const r = await t.get('config', 'folios');
+        const f = (r && r.value) || {};
+        for (const k of Object.keys(remotos)) {
+          const n = Number(remotos[k]) || 0;
+          if (n > (Number(f[k]) || 0)) f[k] = n;
+        }
+        await t.put('config', { key: 'folios', value: f });
+      });
+      // Existencias y saldos: los de aquí no se reemplazan salvo que se confirme.
+      const locP = new Map((await POS.db.all('productos')).map((p) => [p.id, p]));
+      const locC = new Map((await POS.db.all('clientes')).map((c) => [c.id, c]));
+      const difP = prods.filter((p) => locP.has(p.id) && POS.r2(locP.get(p.id).existencia) !== POS.r2(p.existencia));
+      const difC = clis.filter((c) => locC.has(c.id) && POS.r2(locC.get(c.id).saldo) !== POS.r2(c.saldo));
+      let usarRemotos = false;
+      if (difP.length || difC.length) {
+        const partes = [];
+        if (difP.length) partes.push(difP.length + ' producto' + (difP.length === 1 ? '' : 's') + ' con existencia distinta');
+        if (difC.length) partes.push(difC.length + ' cliente' + (difC.length === 1 ? '' : 's') + ' con saldo distinto');
+        usarRemotos = await POS.ui.confirmar('En esta caja hay ' + partes.join(' y ') + ' a lo que dice Google. ¿Reemplazar también existencias y saldos con los de Google? Si no estás seguro, conserva los de aquí.',
+          { titulo: 'Existencias y saldos', si: 'Usar los de Google', no: 'Conservar los de aquí', peligro: true });
+      }
+      const mezclar = (remoto, local, campo) => (local && !usarRemotos ? { ...remoto, [campo]: local[campo] } : remoto);
       for (let i = 0; i < prods.length; i += 200) {
-        await POS.db.tx(['productos'], 'readwrite', async (t) => { for (const p of prods.slice(i, i + 200)) await t.put('productos', p); });
+        await POS.db.tx(['productos'], 'readwrite', async (t) => { for (const p of prods.slice(i, i + 200)) await t.put('productos', mezclar(p, locP.get(p.id), 'existencia')); });
         await new Promise((r) => setTimeout(r));
       }
-      await POS.db.tx(['clientes'], 'readwrite', async (t) => { for (const c of clis) await t.put('clientes', c); });
+      await POS.db.tx(['clientes'], 'readwrite', async (t) => { for (const c of clis) await t.put('clientes', mezclar(c, locC.get(c.id), 'saldo')); });
       POS.emit('producto-cambio'); POS.emit('cliente-cambio');
-      POS.ui.aviso(prods.length + ' productos y ' + clis.length + ' clientes traídos de Google');
+      POS.ui.aviso(prods.length + ' productos y ' + clis.length + ' clientes traídos de Google' + ((difP.length || difC.length) && !usarRemotos ? ' (se conservaron las existencias y saldos de aquí)' : ''));
     } catch (e) { POS.ui.aviso('No se pudo: ' + e.message, 'error', 5000); }
   }
 
