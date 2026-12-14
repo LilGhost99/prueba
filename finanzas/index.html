@@ -51,7 +51,7 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <div class="k hi"><small>Le quedó al negocio</small><b id="kQ">$0</b></div>
 <div class="k"><small>Vendido</small><b id="kV">$0</b></div>
 <div class="k"><small>Gastos y compras</small><b id="kG">$0</b></div>
-<div class="k"><small>Retiros</small><b id="kR">$0</b></div>
+<div class="k"><small>Gastos personales</small><b id="kR">$0</b></div>
 <div class="k"><small>Obra del edificio</small><b id="kO">$0</b></div>
 </div>
 <div id="estado">Cargando…</div>
@@ -68,8 +68,8 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <button data-t="venta"><i>$</i>Corte del día</button>
 <button data-t="gasto"><i>−</i>Gasto</button>
 <button data-t="compra"><i>▣</i>Compra a proveedor</button>
-<button data-t="retiro"><i>↗</i>Retiro</button>
-<button data-t="obra"><i>⌂</i>Obra</button>
+<button data-t="retiro"><i>⌂</i>Gasto personal</button>
+<button data-t="obra"><i>▲</i>Obra</button>
 <button data-t="renta" class="r"><i>✓</i>Cobrar renta</button>
 </div>
 
@@ -182,11 +182,11 @@ const TIPOS={
  venta:{tit:'Corte del día',lbl:'',chips:[],con:false},
  gasto:{tit:'Gasto',lbl:'En qué se gastó',chips:['Luz','Agua','Gasolina','Fletes','Sueldos','Teléfono','Mantenimiento','Otro']},
  compra:{tit:'Compra a proveedor',lbl:'Proveedor',chips:[]},
- retiro:{tit:'Retiro',lbl:'Quién sacó',chips:['Papá','Mamá','Josh']},
+ retiro:{tit:'Gasto personal',lbl:'En qué',chips:['Semana de Josh','Limpieza casa','Gasolina coches','Súper y comida','Papá','Mamá','Otro']},
  obra:{tit:'Obra del edificio',lbl:'En qué',chips:['Material','Mano de obra','Permisos','Instalaciones','Otro']},
  renta:{tit:'Cobrar renta',lbl:'',chips:[],con:false}
 };
-const ETQ={venta:'Venta',gasto:'Gasto',compra:'Compra',retiro:'Retiro',obra:'Obra',renta:'Renta'};
+const ETQ={venta:'Venta',gasto:'Gasto',compra:'Compra',retiro:'Personal',obra:'Obra',renta:'Renta'};
 let mes=mesDe(hoy()),movs=[],locales=[],tipo='venta',locSel=null,editLoc=null,borrando=null,cargando=0;
 
 async function api(body){
