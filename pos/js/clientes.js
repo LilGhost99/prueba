@@ -684,6 +684,7 @@ button.primario.cl-btn-k kbd{background:rgba(255,255,255,.2)}
     el.append(
       h('div', { class: 'barra' }, h('h1', null, 'Clientes'), buscar,
         h('label', { class: 'cl-chk', title: 'Alt+S' }, chk, 'Con saldo'), orden,
+        h('button', { class: 'secundario', onclick: () => importarExcel() }, 'Importar de Excel'),
         btnK('Nuevo cliente', 'Insert', { class: 'primario', onclick: () => nuevoDesdePantalla() })),
       resumen, cont);
     buscar.addEventListener('input', () => { estado.sel = 0; dibujarLista(); });
@@ -691,6 +692,79 @@ button.primario.cl-btn-k kbd{background:rgba(255,255,255,.2)}
     orden.addEventListener('change', () => { estado.orden = orden.value; estado.sel = 0; dibujarLista(); });
     ui = { el, buscar, chk, orden, resumen, cont };
     refrescadores.add(() => { if (ui && !ui.el.hidden) cargar(); });
+  }
+
+  // ---------- Importar clientes de Excel (eleventa) ----------
+  const CAMPOS_CL = [
+    ['nombre', /^(nombre|cliente|nombre del cliente|razon social)/],
+    ['telefono', /^(tel|celular|whats)/],
+    ['direccion', /^(direc|domic)/],
+    ['rfc', /^rfc/],
+    ['credito', /^(credito|tiene credito|fiado)/],
+    ['limite', /^(limite)/],
+    ['saldo', /^(saldo|debe|adeudo)/],
+    ['notas', /^(notas|observ)/]
+  ];
+  function importarExcel() {
+    const inp = h('input', { type: 'file', accept: '.xlsx,.xls,.csv' });
+    const info = h('div', { class: 'muted', style: { margin: '10px 0' } }, 'Elige el archivo de clientes (por ejemplo "Clientes de eleventa.xlsx").');
+    const bOk = h('button', { class: 'primario', disabled: true }, 'Importar');
+    const m = POS.ui.modal(h('div', null, inp, info, h('div', { class: 'acciones' }, h('button', { onclick: () => m.cerrar() }, 'Cerrar'), bOk)), { titulo: 'Importar clientes', ancho: '560px' });
+    let nuevos = [];
+    inp.addEventListener('change', async () => {
+      bOk.disabled = true; nuevos = [];
+      const file = inp.files && inp.files[0]; if (!file) return;
+      info.textContent = 'Leyendo…';
+      try {
+        const libro = await POS.inventario._imp.leerLibro(file);
+        let i = libro.hojas.findIndex((n) => /client/i.test(n)); if (i < 0) i = 0;
+        const { filas } = libro.leer(i);
+        const hi = filas.findIndex((f) => f.some((v) => /^(nombre|cliente)/.test(POS.norm(String(v)))));
+        if (hi < 0) throw new Error('No encontré una columna "Nombre" o "Cliente" en la hoja "' + libro.hojas[i] + '".');
+        const col = {};
+        filas[hi].forEach((v, k) => { const n = POS.norm(String(v)); const c = CAMPOS_CL.find(([key, re]) => col[key] == null && re.test(n)); if (c) col[c[0]] = k; });
+        const lista = await todos();
+        const ya = new Set(lista.map((c) => POS.norm(c.nombre)));
+        let repetidos = 0;
+        for (const f of filas.slice(hi + 1)) {
+          const g = (k) => (col[k] == null ? '' : String(f[col[k]] == null ? '' : f[col[k]]).trim());
+          const nombre = g('nombre').replace(/\s+/g, ' ');
+          if (!nombre || /^total$/i.test(nombre)) continue;
+          const n = POS.norm(nombre);
+          if (ya.has(n)) { repetidos++; continue; }
+          ya.add(n);
+          const saldo = Math.max(0, POS.r2(POS.num(g('saldo'))));
+          const cr = POS.norm(g('credito'));
+          nuevos.push({ nombre, telefono: g('telefono'), direccion: g('direccion'), rfc: g('rfc').toUpperCase().replace(/[\s-]/g, ''), notas: g('notas'),
+            credito: col.credito != null ? /^(s|si|1|true|x)/.test(cr) : saldo > 0, limite: Math.max(0, POS.r2(POS.num(g('limite')))), saldo });
+        }
+        const tot = nuevos.reduce((a, c) => a + c.saldo, 0);
+        info.textContent = nuevos.length + ' clientes nuevos' + (tot ? ' (deben ' + POS.fmt(tot) + ' en total)' : '') + (repetidos ? '. ' + repetidos + ' ya estaban y no se tocan.' : '.');
+        bOk.textContent = 'Importar ' + nuevos.length + ' clientes';
+        bOk.disabled = !nuevos.length;
+      } catch (e) { console.error(e); info.textContent = 'No se pudo leer: ' + (e.message || e); }
+    });
+    bOk.onclick = async () => {
+      if (!nuevos.length) return;
+      bOk.disabled = true; info.textContent = 'Guardando…';
+      try {
+        const fecha = POS.ahora();
+        await POS.db.tx(['clientes', 'outbox', 'config'], 'readwrite', async (t) => {
+          for (const d of nuevos) {
+            let nid;
+            do { nid = idDeFolio(await POS.db.folio('CL', t)); } while (await t.get('clientes', nid));
+            const c = { id: nid, nombre: d.nombre, telefono: d.telefono, rfc: d.rfc, direccion: d.direccion, notas: d.notas, nivel: 'menudeo',
+              credito: d.credito, limite: d.limite, saldo: d.saldo, precios: {}, activo: true, creado: fecha, actualizado: fecha };
+            if (d.saldo) { c.saldoInicial = d.saldo; c.saldoInicialFecha = fecha; }
+            await t.put('clientes', c);
+            await POS.db.encolar('cliente', c, t);
+          }
+        });
+        POS.emit('cliente-cambio');
+        POS.ui.aviso(nuevos.length + ' clientes importados');
+        m.cerrar();
+      } catch (e) { console.error(e); info.textContent = 'No se pudo guardar: ' + (e.message || e); bOk.disabled = false; }
+    };
   }
 
   async function cargar() {

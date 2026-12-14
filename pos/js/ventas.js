@@ -240,7 +240,7 @@
   // ---------- Reglas del ticket ----------
   // Recalcula el precio según cantidad y cliente. No toca precios escritos a mano, de cotización ni artículos varios.
   function repreciar(t, it) {
-    if (it.nivel === 'manual' || it.cot || it.id === 'VARIOS') return;
+    if (it.nivel === 'manual' || it.cot || it.id === 'VARIOS' || it.forzado) return;
     const p = prods.get(it.id);
     if (!p) return;
     const r = POS.precioPara(p, POS.num(it.cant), t.cliente);
@@ -375,12 +375,31 @@
 
   function precioNormal(idx) {
     const t = actual(); const it = t && t.items[idx];
-    if (!it || !(it.nivel === 'manual' || it.cot) || !prods.has(it.id)) return;
+    if (!it || !(it.nivel === 'manual' || it.cot || it.forzado) || !prods.has(it.id)) return;
     it.nivel = 'menudeo';
-    delete it.cot;
+    delete it.cot; delete it.forzado;
     repreciar(t, it);
     guardar(t, true);
     render();
+    enfocar();
+  }
+
+  // Cambia el renglón entre precio de menudeo y de mayoreo (Ctrl+M o clic en la etiqueta).
+  function alternarNivel(idx) {
+    const t = actual(); const it = t && t.items[idx];
+    if (!it || it.id === 'VARIOS') return;
+    const p = prods.get(it.id);
+    if (!p) return;
+    if (!(POS.num(p.mayoreo) > 0)) { POS.ui.aviso(it.nombre + ' no tiene precio de mayoreo', 'info'); return enfocar(); }
+    const aMay = it.nivel !== 'mayoreo';
+    it.precio = POS.r2(aMay ? p.mayoreo : p.precio);
+    it.nivel = aMay ? 'mayoreo' : 'menudeo';
+    it.forzado = true;
+    delete it.cot;
+    sel = idx;
+    guardar(t, true);
+    render();
+    POS.ui.aviso(it.nombre + ': precio de ' + (aMay ? 'mayoreo ' : 'menudeo ') + POS.fmt(it.precio), 'info', 2500);
     enfocar();
   }
 
@@ -892,7 +911,7 @@
         h('div', { class: 'v-entrada' }, mult, inp),
         h('div', { class: 'v-ayuda' },
           h('kbd', null, 'Enter'), ' agrega · vacío = cobrar  ·  ', h('kbd', null, '3*'), ' cantidad  ·  ', h('kbd', null, '↑↓'), ' renglón  ·  ',
-          h('kbd', null, '+'), ' ', h('kbd', null, '−'), ' cantidad  ·  ', h('kbd', null, 'Supr'), ' quitar  ·  ', h('kbd', null, 'Esc'), ' limpiar'),
+          h('kbd', null, '+'), ' ', h('kbd', null, '−'), ' cantidad  ·  ', h('kbd', null, 'Supr'), ' quitar  ·  ', h('kbd', null, 'Ctrl+M'), ' mayoreo/menudeo  ·  ', h('kbd', null, 'Esc'), ' limpiar'),
         caja),
       h('aside', { class: 'v-der' },
         h('div', { class: 'v-total-box' }, h('div', { class: 'v-total-lbl' }, 'TOTAL'), total, arts),
@@ -982,7 +1001,9 @@
         : it.cot ? h('span', p ? { class: 'pill v-clic v-esp', title: 'Precio de la cotización (no cambia solo). Clic para usar el precio actual', onclick: () => precioNormal(idx) } : { class: 'pill v-esp' }, 'Cotizado')
         : h('span', it.nivel === 'manual' && p
           ? { class: 'pill v-clic ' + nv[1], title: 'Clic para volver al precio normal', onclick: () => precioNormal(idx) }
-          : { class: 'pill ' + nv[1] }, nv[0]);
+          : p && POS.num(p.mayoreo) > 0 && it.nivel !== 'especial'
+            ? { class: 'pill v-clic ' + nv[1], title: 'Clic (o Ctrl+M) para cambiar a ' + (it.nivel === 'mayoreo' ? 'menudeo' : 'mayoreo'), onclick: () => alternarNivel(idx) }
+            : { class: 'pill ' + nv[1] }, nv[0] + (p && POS.num(p.mayoreo) > 0 && it.nivel !== 'especial' && it.nivel !== 'manual' ? ' ⇄' : ''));
       tb.append(h('tr', {
         class: idx === sel ? 'sel' : null,
         onclick: (e) => { sel = idx; marcarSel(); if (!e.target.closest('input, button, .pill')) enfocar(); }
@@ -1052,6 +1073,7 @@
     if (k === 'F6') { elegirCliente(); return true; }
     if (k === 'F9') { modalTickets(); return true; }
     if (k === 'Insert') { articuloVarios(); return true; }
+    if ((k === 'm' || k === 'M') && e.ctrlKey && !e.altKey) { alternarNivel(sel); return true; }
     if (k === 'Delete' && e.ctrlKey) { cancelarTicket(); return true; }
     if (enOtroCampo) return false;
     const vacioInp = !ui.inp.value;
