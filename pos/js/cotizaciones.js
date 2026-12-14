@@ -217,7 +217,7 @@
     ui.notas.addEventListener('input', () => { c.notas = ui.notas.value; cambio(); });
     const tieneClientes = !!(POS.clientes && POS.clientes.elegir);
 
-    ui.btnImprimir = h('button', { class: 'primario', onclick: imprimir, title: 'Guardar e imprimir o guardar como PDF (Ctrl+P)' }, 'Imprimir / PDF');
+    ui.btnImprimir = h('button', { class: 'primario', onclick: imprimir, title: 'Guardar y descargar en PDF (Ctrl+P)' }, 'Descargar PDF');
     ui.btnVenta = h('button', { class: 'secundario', onclick: convertir, disabled: solo }, 'Convertir a venta');
     ui.btnDup = h('button', { onclick: duplicar }, 'Duplicar');
     ui.btnEliminar = h('button', { class: 'peligro', onclick: eliminar, hidden: solo }, c.id ? 'Eliminar' : 'Descartar');

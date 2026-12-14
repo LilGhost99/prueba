@@ -1,12 +1,12 @@
 // Service worker: guarda la app en la compu para que abra sin internet.
 // Cambia VERSION en cada publicación para que las cajas tomen la nueva versión.
-const VERSION = 'pos-v5';
+const VERSION = 'pos-v6';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'css/pos.css',
   'js/db.js', 'js/core.js', 'js/sync.js', 'js/print.js', 'js/ventas.js', 'js/inventario.js',
   'js/clientes.js', 'js/cotizaciones.js', 'js/corte.js', 'js/ajustes.js'
 ];
-const EXTERNOS = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
+const EXTERNOS = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

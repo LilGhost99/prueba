@@ -54,6 +54,8 @@
   const CSS = `
 #impresion.pr-medir{display:block!important;position:fixed;left:-3000px;top:0;visibility:hidden;pointer-events:none}
 #impresion{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#impresion.pr-pdf{display:block!important;position:fixed;left:-10000px;top:0;width:192mm;background:#fff;pointer-events:none}
+#impresion.pr-pdf .pr-carta{min-height:0}
 /* ----- Ticket térmico ----- */
 #impresion .pr-tk{width:var(--tk-w,46mm);margin:0 0 0 var(--tk-ml,6mm);padding:2mm 2mm 5mm;font:600 12px/1.3 "Segoe UI",Arial,Helvetica,sans-serif;color:#000;background:#fff;overflow-wrap:anywhere}
 #impresion.pr-80 .pr-tk{width:72mm;padding:2mm 3mm 5mm}
@@ -153,6 +155,40 @@
     return Math.max(40, Math.ceil(px * 25.4 / 96) + 3);
   }
 
+  // ---------- PDF descargado (hojas carta) ----------
+  const PDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+  let pdfProm = null;
+  function cargarPDF() {
+    if (window.html2pdf) return Promise.resolve(window.html2pdf);
+    if (!pdfProm) pdfProm = new Promise((ok, mal) => {
+      const s = document.createElement('script');
+      s.src = PDF_URL; s.async = true; s.crossOrigin = 'anonymous';
+      s.onload = () => (window.html2pdf ? ok(window.html2pdf) : mal(new Error('sin html2pdf')));
+      s.onerror = () => { pdfProm = null; s.remove(); mal(new Error('No se pudo cargar el generador de PDF (la primera vez necesita internet).')); };
+      document.head.append(s);
+    });
+    return pdfProm;
+  }
+  async function descargarPDF(zona, nodo, titulo) {
+    const lib = await cargarPDF();
+    // html2pdf copia la hoja a su propio contenedor; le pasamos los mismos estilos.
+    if (!document.getElementById('pr-estilos-pdf')) document.head.append(h('style', { id: 'pr-estilos-pdf' }, CSS.split('#impresion').join('.html2pdf__container')));
+    zona.classList.add('pr-pdf');
+    try {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const nombre = (titulo || 'Documento').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+      await lib().set({
+        margin: 12, filename: nombre,
+        image: { type: 'jpeg', quality: 0.96 },
+        html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.pr-tot', '.pr-cond', '.pr-bloqs'] }
+      }).from(nodo).save();
+      POS.ui && POS.ui.aviso('PDF descargado: ' + nombre + ' (carpeta Descargas)', 'ok', 5000);
+      return true;
+    } finally { zona.classList.remove('pr-pdf'); }
+  }
+
   // ---------- Motor de impresión (en cola, una a la vez) ----------
   let cola = Promise.resolve();
   let turno = 0;
@@ -179,6 +215,17 @@
       zona.style.setProperty('--tk-ml', Math.max(0, (papel - w) / 2 + x) + 'mm');
       zona.style.setProperty('zoom', String((Number(await POS.db.cfg('ticketEscala', 100)) || 100) / 100));
     } else { zona.style.removeProperty('--tk-w'); zona.style.removeProperty('--tk-ml'); zona.style.removeProperty('zoom'); }
+    if (formato === 'carta') {
+      // Cotizaciones y estados de cuenta: se descargan como PDF (la impresora del local es de tickets).
+      try {
+        const ok = await descargarPDF(zona, nodo, titulo);
+        if (mio === turno) { zona.textContent = ''; zona.className = ''; }
+        return ok;
+      } catch (e) {
+        console.warn('PDF:', e);
+        POS.ui && POS.ui.aviso('No se pudo generar el PDF (' + (e.message || e) + '). Se abre la impresión: elige "Guardar como PDF".', 'error', 7000);
+      }
+    }
     if (formato === 'carta') ponerPagina('@page{size:letter;margin:12mm}');
     else ponerPagina('@page{size:' + (formato === '80' ? 80 : 58) + 'mm ' + medirMM(zona) + 'mm;margin:0}');
     const tituloAntes = document.title;

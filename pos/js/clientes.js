@@ -461,7 +461,7 @@ button.primario.cl-btn-k kbd{background:rgba(255,255,255,.2)}
       h('div', { class: 'cl-pie' }, 'Cargos: ' + POS.fmt(cargos) + ' · Abonos: ' + POS.fmt(abonosT) + ' · ' + renglones.length + ' movimientos'),
       h('div', { class: 'acciones' },
         h('button', { onclick: () => m.cerrar() }, 'Cerrar'),
-        btnK('Imprimir', 'Ctrl+P', { class: 'primario', autofocus: true, onclick: imprimir })));
+        btnK('Descargar PDF', 'Ctrl+P', { class: 'primario', autofocus: true, onclick: imprimir })));
     cuerpo.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); e.stopPropagation(); imprimir(); } });
     const m = POS.ui.modal(cuerpo, { titulo: 'Estado de cuenta', ancho: '920px' });
     enfocar(cuerpo.querySelector('button.primario'));
