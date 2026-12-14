@@ -239,7 +239,7 @@ const $=s=>document.querySelector(s);
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 let API=API_FIJA||ls.get('fb_api')||'',PIN=ls.get('fb_pin')||'';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const fmt=n=>'$'+Math.round(n||0).toLocaleString('es-MX');
+const fmt=n=>{n=Math.round(n||0);return (n<0?'−$':'$')+Math.abs(n).toLocaleString('es-MX')};
 const pad=n=>String(n).padStart(2,'0');
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const mesDe=f=>String(f).slice(0,7);
