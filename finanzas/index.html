@@ -298,7 +298,7 @@ function render(){
  const dl=$('#dList');dl.textContent='';dk.forEach(k=>dl.append(fila(k,'',fmt(porD[k]))));
  const viejo=mes<'2026-12',dic=mes==='2026-12';
  $('#hist').style.display=viejo||dic?'block':'none';
- $('#hist').textContent=viejo?'Este mes viene del Excel de tu papá: están los gastos, las compras y los pagos de deudas, pero no las ventas ni las rentas. Por eso la ganancia sale en negativo. Las ventas se van a pasar de eleventa.':'Lo de antes del 14 de diciembre viene del Excel de tu papá. De aquí en adelante, todo se anota en la app.';
+ $('#hist').textContent=viejo?'Este mes viene del Excel de tu papá y de eleventa: están las ventas, los gastos, las compras y los pagos de deudas, pero las rentas todavía no se anotaron.':'Lo de antes del 14 de diciembre viene del Excel de tu papá. De aquí en adelante, todo se anota en la app.';
  $('#caja').style.display=!F&&caja?'':'none';
  $('#cajaNota').style.display=!F&&cajaV1?'block':'none';
  const tiposVista=F?['retiro','obra','renta']:['venta','gasto','compra'];
