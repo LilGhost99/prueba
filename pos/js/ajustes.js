@@ -84,20 +84,37 @@
     // --- Impresión ---
     const fAncho = h('select', null, h('option', { value: '58', selected: ancho == 58 }, '58 mm (rollo como el de la terminal Clip)'), h('option', { value: '80', selected: ancho == 80 }, '80 mm'));
     const fAuto = h('input', { type: 'checkbox', checked: !!auto });
+    const fImp = inp(await POS.db.cfg('ticketImprimible', ancho == 80 ? 72 : 46), { type: 'number', min: 30, max: 80, step: 1 });
+    const fCorrer = inp(await POS.db.cfg('ticketCorrer', 0), { type: 'number', min: -10, max: 10, step: 1 });
+    const fEscala = inp(await POS.db.cfg('ticketEscala', 100), { type: 'number', min: 60, max: 120, step: 5 });
+    const fLogo = h('input', { type: 'checkbox', checked: negocio.logoTicket !== false });
     const fCorte = h('input', { type: 'checkbox', checked: !!corteFin });
     grid.append(h('div', { class: 'tarjeta' }, h('h2', null, 'Impresión y finanzas'),
       POS.ui.campo('Ancho del ticket', fAncho),
+      h('div', { class: 'grid3' }, POS.ui.campo('Ancho impreso (mm)', fImp, 'Si se corta a la derecha, bájalo'), POS.ui.campo('Correr (mm)', fCorrer, '− izquierda · + derecha'), POS.ui.campo('Tamaño de letra (%)', fEscala)),
+      h('label', { class: 'aj-check' }, fLogo, 'Logo en el ticket'),
       h('label', { class: 'aj-check' }, fAuto, 'Imprimir ticket automáticamente al cobrar'),
       h('label', { class: 'aj-check' }, fCorte, 'Al hacer el corte, anotarlo solo en la app Finanzas como venta del día'),
       h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Mientras usen eleventa en paralelo, ya no anoten a mano el "Corte del día" en Finanzas cuando el corte venga de esta caja, para no contarlo doble.'),
       h('div', { class: 'aj-fila' },
         h('button', { class: 'primario', onclick: async () => {
           await POS.db.setCfg('ticketAncho', Number(fAncho.value));
+          await POS.db.setCfg('ticketImprimible', Number(fImp.value) || 46);
+          await POS.db.setCfg('ticketCorrer', Number(fCorrer.value) || 0);
+          await POS.db.setCfg('ticketEscala', Number(fEscala.value) || 100);
+          await POS.db.setCfg('negocio', { ...((await POS.db.cfg('negocio', {})) || {}), logoTicket: fLogo.checked });
           await POS.db.setCfg('imprimirAuto', fAuto.checked);
           await POS.db.setCfg('enviarCorteFinanzas', fCorte.checked);
           POS.ui.aviso('Guardado');
         } }, 'Guardar'),
-        h('button', { onclick: () => { if (POS.imprimir && POS.imprimir.prueba) POS.imprimir.prueba(); else POS.ui.aviso('La impresión aún no está lista', 'error'); } }, 'Imprimir ticket de prueba')),
+        h('button', { onclick: async () => {
+          await POS.db.setCfg('ticketAncho', Number(fAncho.value));
+          await POS.db.setCfg('ticketImprimible', Number(fImp.value) || 46);
+          await POS.db.setCfg('ticketCorrer', Number(fCorrer.value) || 0);
+          await POS.db.setCfg('ticketEscala', Number(fEscala.value) || 100);
+          await POS.db.setCfg('negocio', { ...((await POS.db.cfg('negocio', {})) || {}), logoTicket: fLogo.checked });
+          if (POS.imprimir && POS.imprimir.prueba) POS.imprimir.prueba(); else POS.ui.aviso('La impresión aún no está lista', 'error');
+        } }, 'Imprimir ticket de prueba')),
       h('details', { style: { marginTop: '10px' } }, h('summary', null, 'Imprimir directo sin que salga la ventana de impresión'),
         h('ol', { class: 'aj-ayuda' },
           h('li', null, 'En Windows, pon la impresora de tickets como "Predeterminada" (Configuración → Impresoras).'),

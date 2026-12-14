@@ -55,10 +55,10 @@
 #impresion.pr-medir{display:block!important;position:fixed;left:-3000px;top:0;visibility:hidden;pointer-events:none}
 #impresion{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 /* ----- Ticket térmico ----- */
-#impresion .pr-tk{width:48mm;margin:0 auto;padding:2mm 2mm 5mm;font:600 12px/1.3 "Segoe UI",Arial,Helvetica,sans-serif;color:#000;background:#fff;overflow-wrap:anywhere}
+#impresion .pr-tk{width:var(--tk-w,46mm);margin:0 0 0 var(--tk-ml,6mm);padding:2mm 2mm 5mm;font:600 12px/1.3 "Segoe UI",Arial,Helvetica,sans-serif;color:#000;background:#fff;overflow-wrap:anywhere}
 #impresion.pr-80 .pr-tk{width:72mm;padding:2mm 3mm 5mm}
 #impresion .pr-tk *{color:#000!important;background:transparent!important;box-shadow:none!important}
-#impresion .pr-logo{display:block;margin:0 auto 1.5mm;width:20mm;max-width:28mm;height:auto;filter:grayscale(1) contrast(1.25)}
+#impresion .pr-logo{display:block;margin:0 auto 1mm;width:13mm;height:13mm}
 #impresion .pr-c{text-align:center}
 #impresion .pr-neg{font-size:14px;font-weight:800;letter-spacing:.3px}
 #impresion .pr-chico{font-size:11px}
@@ -170,6 +170,15 @@
     zona.className = 'pr-' + formato;
     zona.append(nodo);
     await esperarImagenes(zona);
+    if (formato !== 'carta') {
+      // Ancho imprimible y corrimiento configurables (Ajustes → Impresión): cada impresora térmica tiene su margen.
+      const papel = formato === '80' ? 80 : 58;
+      const w = Math.min(papel, Math.max(30, Number(await POS.db.cfg('ticketImprimible', formato === '80' ? 72 : 46)) || 46));
+      const x = Number(await POS.db.cfg('ticketCorrer', 0)) || 0;
+      zona.style.setProperty('--tk-w', w + 'mm');
+      zona.style.setProperty('--tk-ml', Math.max(0, (papel - w) / 2 + x) + 'mm');
+      zona.style.setProperty('zoom', String((Number(await POS.db.cfg('ticketEscala', 100)) || 100) / 100));
+    } else { zona.style.removeProperty('--tk-w'); zona.style.removeProperty('--tk-ml'); zona.style.removeProperty('zoom'); }
     if (formato === 'carta') ponerPagina('@page{size:letter;margin:12mm}');
     else ponerPagina('@page{size:' + (formato === '80' ? 80 : 58) + 'mm ' + medirMM(zona) + 'mm;margin:0}');
     const tituloAntes = document.title;
@@ -203,12 +212,27 @@
   const hr2 = () => h('div', { class: 'pr-hr2' });
   function encabezadoTicket(n, conLogo = true) {
     return [
-      conLogo ? h('img', { class: 'pr-logo', src: 'icon-192.png', alt: '' }) : null,
+      conLogo && n.logoTicket !== false ? logoBN() : null,
       h('div', { class: 'pr-c pr-neg' }, n.nombre || 'BIORGANICS HIDALGO'),
       n.direccion ? h('div', { class: 'pr-c pr-chico' }, n.direccion) : null,
       n.telefono ? h('div', { class: 'pr-c pr-chico' }, 'Tel. ' + n.telefono) : null,
       n.rfc ? h('div', { class: 'pr-c pr-chico' }, 'RFC: ' + n.rfc) : null
     ];
+  }
+  // Logo en blanco y negro (solo contorno) para que la térmica no imprima un cuadro negro.
+  function logoBN() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'pr-logo');
+    const hoja = document.createElementNS(ns, 'path');
+    hoja.setAttribute('d', 'M50 6 C80 22 88 60 50 94 C12 60 20 22 50 6 Z');
+    hoja.setAttribute('fill', 'none'); hoja.setAttribute('stroke', '#000'); hoja.setAttribute('stroke-width', '6');
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', '50'); t.setAttribute('y', '66'); t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('font-size', '46'); t.setAttribute('font-weight', '700'); t.setAttribute('font-family', 'Arial, sans-serif');
+    t.textContent = '$';
+    svg.append(hoja, t);
+    return svg;
   }
   const LETRA = { mayoreo: 'M', especial: 'E' };
 
