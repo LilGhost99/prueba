@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finanzas Biorganics</title>
+<meta name="claude:search" content="App sencilla para el celular donde un negocio familiar anota sus ventas, gastos, compras, retiros, pagos de una obra y cobro de rentas con botones grandes. Muestra cuánto se vendió, cuánto se gastó y cuánto quedó en el mes, y qué locales ya pagaron su renta. Parecida a una libreta de caja o un control de finanzas de bolsillo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--g:#1A4E2B;--gl:light-dark(#B4E6AA,#2f6b40);--bg:light-dark(#f4f7f2,#0e1510);--card:light-dark(#fff,#17211a);--ink:light-dark(#14201a,#e9f1ea);--mut:light-dark(#5b6b60,#9db0a2);--line:light-dark(#dde6dc,#26332a);--ok:light-dark(#e3f4dd,#1d3a24);--okt:light-dark(#1f6b2e,#9fe0a8);--bad:light-dark(#fde6e4,#3e1d1b);--badt:light-dark(#b3261e,#ffb4ab);--acc:#e8a317}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+h2{font-size:18px;margin:28px 0 10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--g);color:#fff;padding:18px 0 22px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:700;font-size:15px;opacity:.85}
+.mes{display:flex;align-items:center;gap:6px}
+.mes button{background:rgba(255,255,255,.15);border:0;border-radius:10px;width:44px;height:44px;font-size:20px;color:#fff}
+#mesTxt{font-size:30px;font-weight:700;line-height:1.05;margin:14px 0 4px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.k{background:rgba(255,255,255,.12);border-radius:14px;padding:12px}
+.k small{display:block;font-size:13px;opacity:.85}
+.k b{font-size:22px;font-weight:700}
+.k.hi{grid-column:1/-1;background:var(--gl);color:#0d2a15}
+.k.hi b{font-size:32px}
+#estado{font-size:13px;opacity:.85;margin-top:10px;min-height:18px}
+</style>
+<header><div class="wrap">
+<div class="top"><span class="brand">Biorganics · finanzas</span>
+<div class="mes"><button id="prev" aria-label="Mes anterior">‹</button><button id="next" aria-label="Mes siguiente">›</button></div></div>
+<div id="mesTxt">&nbsp;</div>
+<div class="big">
+<div class="k hi"><small>Le quedó al negocio</small><b id="kQ">$0</b></div>
+<div class="k"><small>Vendido</small><b id="kV">$0</b></div>
+<div class="k"><small>Gastos y compras</small><b id="kG">$0</b></div>
+<div class="k"><small>Retiros</small><b id="kR">$0</b></div>
+<div class="k"><small>Obra del edificio</small><b id="kO">$0</b></div>
+</div>
+<div id="estado">Cargando…</div>
+</div></header>
+
+<style>
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.btns button{background:var(--card);border:1px solid var(--line);border-radius:16px;min-height:64px;padding:10px 12px;text-align:left;font-weight:600;font-size:16px;display:flex;align-items:center;gap:10px}
+.btns i{font-style:normal;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--ok);color:var(--okt);font-size:18px;flex:none}
+.btns .r i{background:#fff4dc;color:#8a5a00}
+</style>
+<main class="wrap">
+<div class="btns">
+<button data-t="venta"><i>$</i>Corte del día</button>
+<button data-t="gasto"><i>−</i>Gasto</button>
+<button data-t="compra"><i>▣</i>Compra a proveedor</button>
+<button data-t="retiro"><i>↗</i>Retiro</button>
+<button data-t="obra"><i>⌂</i>Obra</button>
+<button data-t="renta" class="r"><i>✓</i>Cobrar renta</button>
+</div>
+
+<style>
+.rhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rhead span{color:var(--mut);font-size:14px}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:4px 0 12px}
+.bar div{height:100%;background:var(--g);width:0}
+.locs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.loc{border:0;border-radius:12px;padding:10px 12px;text-align:left;min-height:56px}
+.loc b{display:block;font-size:15px}
+.loc small{font-size:13px}
+.loc.pag{background:var(--ok);color:var(--okt)}
+.loc.falta{background:var(--bad);color:var(--badt)}
+.loc.vac{background:var(--card);border:1px dashed var(--line);color:var(--mut)}
+</style>
+<div class="rhead"><h2 id="rTit">Rentas</h2><span id="rSum"></span></div>
+<div class="bar"><div id="rBar"></div></div>
+<div class="locs" id="locs"></div>
+
+<style>
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .t{flex:1}
+.row .t b{display:block;font-size:15px;font-weight:600}
+.row .t small{color:var(--mut);font-size:13px}
+.row .m{font-weight:700;white-space:nowrap}
+.row .m.in{color:var(--okt)}
+.row .x{background:none;border:0;color:var(--mut);width:44px;height:44px;font-size:18px}
+.row .del{display:flex;gap:6px}
+.row .del button{border:0;border-radius:8px;padding:8px 10px;font-size:14px}
+.row .del .si{background:var(--badt);color:#fff}
+.empty{padding:18px 14px;color:var(--mut);font-size:15px}
+footer{color:var(--mut);font-size:13px;padding:28px 0 40px}
+</style>
+<h2>Movimientos del mes</h2>
+<div class="list" id="movs"><div class="empty">Todavía no hay nada anotado este mes.</div></div>
+<footer>Los datos se guardan en la hoja de Google de la familia. <button id="salir" style="background:none;border:0;color:inherit;text-decoration:underline;padding:0">Cerrar sesión</button></footer>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.ov.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 16px 28px;max-height:92vh;overflow:auto}
+.sheet h3{margin:0 0 14px;font-size:22px}
+.sheet label{display:block;font-size:14px;color:var(--mut);margin:14px 0 6px}
+.sheet input,.sheet select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px}
+#fMonto,#eRenta{font-size:30px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:20px;padding:8px 14px;min-height:44px;font-size:15px}
+.chips button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.acts{display:flex;gap:10px;margin-top:20px}
+.acts button{flex:1;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:16px}
+.acts .ok{background:var(--g);color:#fff;border-color:var(--g)}
+.err{color:var(--badt);font-size:14px;min-height:20px;margin-top:8px}
+</style>
+<div class="ov" id="ov"><form class="sheet" id="form" novalidate>
+<h3 id="fTit">Anotar</h3>
+<div id="fLocBox"><label>Local</label><div class="chips" id="fLocs"></div>
+<label for="fMes">Mes que paga</label><select id="fMes"></select></div>
+<label for="fMonto">Monto</label><input id="fMonto" inputmode="decimal" placeholder="$0" autocomplete="off">
+<div id="fConBox"><label id="fConLbl" for="fCon">En qué</label><div class="chips" id="fChips"></div>
+<input id="fCon" placeholder="Escribe aquí" style="margin-top:8px" autocomplete="off"></div>
+<label for="fFecha">Fecha</label><input id="fFecha" type="date">
+<div class="err" id="fErr"></div>
+<div class="acts"><button type="button" id="fCancel">Cancelar</button><button type="submit" class="ok">Guardar</button></div>
+</form></div>
+
+<div class="ov" id="ov2"><form class="sheet" id="eForm" novalidate>
+<h3 id="eTit">Local</h3>
+<label for="eGiro">Giro o inquilino</label><input id="eGiro" autocomplete="off">
+<label for="eRenta">Renta mensual</label><input id="eRenta" inputmode="decimal">
+<label>Estado</label><div class="chips" id="eEst"><button type="button" data-v="Ocupado">Ocupado</button><button type="button" data-v="Vacío">Vacío</button></div>
+<div class="err" id="eErr"></div>
+<div class="acts"><button type="button" id="eCobrar">Cobrar renta</button><button type="submit" class="ok">Guardar</button></div>
+<div class="acts" style="margin-top:10px"><button type="button" id="eCancel">Cerrar</button></div>
+</form></div>
+
+<style>
+#gate{position:fixed;inset:0;background:var(--g);color:#fff;display:none;align-items:center;justify-content:center;z-index:20;padding:24px}
+#gate.on{display:flex}
+#gate form{width:100%;max-width:340px}
+#gate h1{font-size:34px;line-height:1.05;margin:0 0 8px}
+#gate p{opacity:.85;margin:0 0 18px}
+#gate input{width:100%;font:inherit;font-size:28px;letter-spacing:.3em;text-align:center;padding:12px;border-radius:14px;border:0;margin-bottom:10px;color:#14201a}
+#gate #gUrl{font-size:14px;letter-spacing:0;text-align:left}
+#gate button{width:100%;min-height:52px;border-radius:14px;border:0;background:var(--gl);color:#0d2a15;font-weight:700;font-size:17px}
+#gErr{color:#ffd9d4;min-height:22px;font-size:15px}
+</style>
+<div id="gate"><form id="gForm" novalidate>
+<h1>Finanzas Biorganics</h1><p>Escribe el PIN de la familia.</p>
+<input id="gUrl" placeholder="Pega aquí el link del conector" autocomplete="off" style="display:none">
+<input id="gPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN">
+<div id="gErr"></div><button type="submit">Entrar</button></form></div>
+<script>
+{
+const API_FIJA='';
+const $=s=>document.querySelector(s);
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let API=API_FIJA||ls.get('fb_api')||'',PIN=ls.get('fb_pin')||'';
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fmt=n=>'$'+Math.round(n||0).toLocaleString('es-MX');
+const pad=n=>String(n).padStart(2,'0');
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const mesDe=f=>String(f).slice(0,7);
+const nomMes=m=>{const[y,mm]=m.split('-');return MESES[+mm-1]+' '+y};
+const mover=(m,k)=>{let[y,mm]=m.split('-').map(Number);mm+=k;while(mm>12){mm-=12;y++}while(mm<1){mm+=12;y--}return y+'-'+pad(mm)};
+const TIPOS={
+ venta:{tit:'Corte del día',lbl:'',chips:[],con:false},
+ gasto:{tit:'Gasto',lbl:'En qué se gastó',chips:['Luz','Agua','Gasolina','Fletes','Sueldos','Teléfono','Mantenimiento','Otro']},
+ compra:{tit:'Compra a proveedor',lbl:'Proveedor',chips:[]},
+ retiro:{tit:'Retiro',lbl:'Quién sacó',chips:['Papá','Mamá','Josh']},
+ obra:{tit:'Obra del edificio',lbl:'En qué',chips:['Material','Mano de obra','Permisos','Instalaciones','Otro']},
+ renta:{tit:'Cobrar renta',lbl:'',chips:[],con:false}
+};
+const ETQ={venta:'Venta',gasto:'Gasto',compra:'Compra',retiro:'Retiro',obra:'Obra',renta:'Renta'};
+let mes=mesDe(hoy()),movs=[],locales=[],tipo='venta',locSel=null,editLoc=null,borrando=null,cargando=0;
+
+async function api(body){
+ const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,pin:PIN})});
+ const j=await r.json();if(!j.ok)throw new Error(j.error||'error');return j;
+}
+async function cargar(){
+ if(!API||!PIN)return;const yo=++cargando;
+ $('#estado').textContent='Actualizando…';
+ try{
+  const meses=[mover(mes,-1),mes,mover(mes,1)].join(',');
+  const r=await fetch(API+'?pin='+encodeURIComponent(PIN)+'&meses='+meses);const j=await r.json();
+  if(yo!==cargando)return;
+  if(!j.ok){if(j.error==='pin'){ls.del('fb_pin');PIN='';gate('PIN incorrecto.')}return}
+  movs=j.movs||[];locales=j.locales||[];$('#estado').textContent='';render();
+ }catch(e){if(yo===cargando)$('#estado').textContent='Sin conexión. Revisa tu internet.'}
+}
+
+function render(){
+ $('#mesTxt').textContent=nomMes(mes).replace(/^./,c=>c.toUpperCase());
+ const sum=t=>movs.filter(m=>m.tipo===t&&m.mes===mes).reduce((a,m)=>a+(+m.monto||0),0);
+ const v=sum('venta'),g=sum('gasto')+sum('compra');
+ $('#kV').textContent=fmt(v);$('#kG').textContent=fmt(g);$('#kQ').textContent=fmt(v-g);
+ $('#kR').textContent=fmt(sum('retiro'));$('#kO').textContent=fmt(sum('obra'));
+ const rent=movs.filter(m=>m.tipo==='renta'&&m.mes===mes);
+ const pagado={};rent.forEach(m=>pagado[m.local]=(pagado[m.local]||0)+(+m.monto||0));
+ const esper=locales.filter(l=>l.estado!=='Vacío').reduce((a,l)=>a+(+l.renta||0),0),cob=rent.reduce((a,m)=>a+(+m.monto||0),0);
+ $('#rTit').textContent='Rentas de '+MESES[+mes.slice(5)-1];
+ $('#rSum').textContent=fmt(cob)+' de '+fmt(esper);
+ $('#rBar').style.width=(esper?Math.min(100,cob/esper*100):0)+'%';
+ const box=$('#locs');box.textContent='';
+ locales.forEach(l=>{
+  const b=document.createElement('button');const p=pagado[l.id]||0;
+  const st=l.estado==='Vacío'?'vac':(p>=(+l.renta||0)&&p>0?'pag':'falta');
+  b.className='loc '+st;
+  const t=document.createElement('b');t.textContent=l.giro||l.nombre;
+  const s=document.createElement('small');s.textContent=st==='vac'?'Vacío · '+fmt(l.renta):st==='pag'?'Pagó '+fmt(p):(p?'Debe '+fmt(l.renta-p):'Falta '+fmt(l.renta));
+  b.append(t,s);b.onclick=()=>abrirLocal(l);box.append(b);
+ });
+ const lista=$('#movs');lista.textContent='';
+ const delMes=movs.filter(m=>m.mes===mes||mesDe(m.fecha)===mes).sort((a,b)=>(b.fecha+b.creado).localeCompare(a.fecha+a.creado));
+ if(!delMes.length){const e=document.createElement('div');e.className='empty';e.textContent='Todavía no hay nada anotado este mes.';lista.append(e)}
+ delMes.forEach(m=>{
+  const r=document.createElement('div');r.className='row';
+  const t=document.createElement('div');t.className='t';
+  const b=document.createElement('b');const loc=locales.find(l=>l.id===m.local);
+  b.textContent=(ETQ[m.tipo]||m.tipo)+(m.tipo==='renta'?' · '+(loc?(loc.giro||loc.nombre):''):(m.concepto?' · '+m.concepto:''));
+  const s=document.createElement('small');const[y,mm,dd]=String(m.fecha).split('-');s.textContent=dd?(+dd)+' '+MESES[+mm-1].slice(0,3):'';
+  if(m.tipo==='renta'&&m.mes!==mesDe(m.fecha))s.textContent+=' · paga '+MESES[+m.mes.slice(5)-1];
+  t.append(b,s);
+  const ent=m.tipo==='venta'||m.tipo==='renta';
+  const mo=document.createElement('span');mo.className='m'+(ent?' in':'');mo.textContent=(ent?'+':'−')+fmt(m.monto);
+  r.append(t,mo);
+  if(borrando===m.id){const d=document.createElement('div');d.className='del';const si=document.createElement('button');si.className='si';si.textContent='Borrar';si.onclick=()=>borrar(m.id);const no=document.createElement('button');no.textContent='No';no.onclick=()=>{borrando=null;render()};d.append(si,no);r.append(d)}
+  else{const x=document.createElement('button');x.className='x';x.setAttribute('aria-label','Borrar');x.textContent='×';x.onclick=()=>{borrando=m.id;render()};r.append(x)}
+  lista.append(r);
+ });
+}
+
+function abrir(t,loc){
+ tipo=t;const c=TIPOS[t];$('#fTit').textContent=c.tit;$('#fErr').textContent='';
+ $('#fMonto').value='';$('#fCon').value='';$('#fFecha').value=hoy();
+ $('#fConBox').style.display=c.con===false?'none':'';$('#fConLbl').textContent=c.lbl;
+ const ch=$('#fChips');ch.textContent='';
+ c.chips.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>{[...ch.children].forEach(y=>y.classList.remove('on'));b.classList.add('on');$('#fCon').value=x==='Otro'?'':x;if(x==='Otro')$('#fCon').focus()};ch.append(b)});
+ $('#fLocBox').style.display=t==='renta'?'':'none';
+ if(t==='renta'){
+  locSel=loc?loc.id:null;const lc=$('#fLocs');lc.textContent='';
+  locales.forEach(l=>{const b=document.createElement('button');b.type='button';b.textContent=l.giro||l.nombre;if(l.id===locSel)b.classList.add('on');b.onclick=()=>{[...lc.children].forEach(y=>y.classList.remove('on'));b.classList.add('on');locSel=l.id;$('#fMonto').value=l.renta||''};lc.append(b)});
+  if(loc)$('#fMonto').value=loc.renta||'';
+  const sel=$('#fMes');sel.textContent='';[-1,0,1].forEach(k=>{const m=mover(mes,k);const o=document.createElement('option');o.value=m;o.textContent=nomMes(m);if(k===0)o.selected=true;sel.append(o)});
+ }
+ $('#ov').classList.add('on');setTimeout(()=>$('#fMonto').focus(),50);
+}
+const cerrar=()=>$('#ov').classList.remove('on');
+let guardando=false;
+$('#form').addEventListener('submit',async e=>{
+ e.preventDefault();if(guardando)return;
+ const monto=parseFloat(($('#fMonto').value||'').replace(/[$,\s]/g,''));
+ const fecha=$('#fFecha').value||hoy();
+ if(!(monto>0)){$('#fErr').textContent='Escribe el monto.';return}
+ if(tipo==='renta'&&!locSel){$('#fErr').textContent='Elige el local.';return}
+ if(TIPOS[tipo].con!==false&&!$('#fCon').value.trim()){$('#fErr').textContent='Escribe o elige en qué.';return}
+ const mov={tipo,monto:Math.round(monto*100)/100,fecha,mes:tipo==='renta'?$('#fMes').value:mesDe(fecha),concepto:tipo==='venta'?'Corte del día':$('#fCon').value.trim().slice(0,80),local:tipo==='renta'?locSel:''};
+ guardando=true;$('#fErr').textContent='Guardando…';
+ try{const j=await api({action:'add',mov});movs.push({...mov,id:j.id,creado:'9'});render();cerrar();cargar()}
+ catch(err){$('#fErr').textContent='No se pudo guardar. Revisa tu internet e intenta de nuevo.'}
+ guardando=false;
+});
+$('#fMonto').addEventListener('input',()=>$('#fErr').textContent='');
+$('#fCancel').onclick=cerrar;
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')cerrar()});
+document.querySelectorAll('.btns button').forEach(b=>b.onclick=()=>abrir(b.dataset.t));
+async function borrar(id){try{await api({action:'del',id});movs=movs.filter(m=>m.id!==id)}catch(e){$('#estado').textContent='No se pudo borrar. Intenta de nuevo.'}borrando=null;render()}
+
+function abrirLocal(l){
+ editLoc=l;$('#eTit').textContent=l.nombre;$('#eGiro').value=l.giro||'';$('#eRenta').value=l.renta||'';$('#eErr').textContent='';
+ [...$('#eEst').children].forEach(b=>b.classList.toggle('on',b.dataset.v===(l.estado||'Ocupado')));
+ $('#ov2').classList.add('on');
+}
+$('#eEst').addEventListener('click',e=>{if(e.target.dataset.v)[...$('#eEst').children].forEach(b=>b.classList.toggle('on',b===e.target))});
+const cerrar2=()=>$('#ov2').classList.remove('on');
+$('#eCancel').onclick=cerrar2;
+$('#ov2').addEventListener('click',e=>{if(e.target.id==='ov2')cerrar2()});
+$('#eCobrar').onclick=()=>{const l=editLoc;cerrar2();abrir('renta',l)};
+$('#eForm').addEventListener('submit',async e=>{
+ e.preventDefault();const r=parseFloat(($('#eRenta').value||'').replace(/[$,\s]/g,''));
+ if(!(r>=0)){$('#eErr').textContent='Escribe la renta.';return}
+ const est=[...$('#eEst').children].find(b=>b.classList.contains('on'));
+ const nuevo={giro:$('#eGiro').value.trim().slice(0,60),renta:r,estado:est?est.dataset.v:'Ocupado'};
+ $('#eErr').textContent='Guardando…';
+ try{await api({action:'local',id:editLoc.id,...nuevo});Object.assign(editLoc,nuevo);render();cerrar2()}
+ catch(err){$('#eErr').textContent='No se pudo guardar. Intenta de nuevo.'}
+});
+
+function gate(msg){$('#gErr').textContent=msg||'';$('#gUrl').style.display=API?'none':'';$('#gate').classList.add('on');setTimeout(()=>$('#gPin').focus(),50)}
+$('#gForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ if(!API){const u=$('#gUrl').value.trim();if(!/^https:\/\/script\.google\.com\//.test(u)){$('#gErr').textContent='Pega el link del conector (empieza con https://script.google.com).';return}API=u;ls.set('fb_api',u)}
+ const p=$('#gPin').value.trim();if(!p){$('#gErr').textContent='Escribe el PIN.';return}
+ PIN=p;ls.set('fb_pin',p);$('#gate').classList.remove('on');$('#gPin').value='';cargar();
+});
+$('#salir').onclick=()=>{ls.del('fb_pin');PIN='';movs=[];render();gate()};
+$('#prev').onclick=()=>{mes=mover(mes,-1);borrando=null;render();cargar()};
+$('#next').onclick=()=>{mes=mover(mes,1);borrando=null;render();cargar()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)cargar()});
+render();
+if(!API||!PIN)gate();else cargar();
+}
+</script>
+</body>
+</html>
