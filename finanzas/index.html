@@ -133,7 +133,7 @@ footer{color:var(--mut);font-size:13px;padding:28px 0 40px}
 <label for="fMes">Mes que paga</label><select id="fMes"></select></div>
 <label for="fMonto">Monto</label><input id="fMonto" inputmode="decimal" placeholder="$0" autocomplete="off">
 <div id="fConBox"><label id="fConLbl" for="fCon">En qué</label><div class="chips" id="fChips"></div>
-<input id="fCon" placeholder="Escribe aquí" style="margin-top:8px" autocomplete="off"></div>
+<input id="fCon" placeholder="O escribe aquí" style="margin-top:8px" autocomplete="off"></div>
 <label for="fFecha">Fecha</label><input id="fFecha" type="date">
 <div class="err" id="fErr"></div>
 <div class="acts"><button type="button" id="fCancel">Cancelar</button><button type="submit" class="ok">Guardar</button></div>
@@ -246,12 +246,25 @@ function render(){
  });
 }
 
+function misOpc(t){try{return JSON.parse(ls.get('fb_opc_'+t)||'[]')}catch(e){return[]}}
+function pintarChips(){
+ const c=TIPOS[tipo],ch=$('#fChips');ch.textContent='';
+ if(c.con===false)return;
+ const base=c.chips.filter(x=>x!=='Otro');
+ const usados={};movs.filter(m=>m.tipo===tipo&&m.concepto).forEach(m=>usados[m.concepto]=(usados[m.concepto]||0)+1);
+ const extra=[...misOpc(tipo),...Object.keys(usados).sort((a,b)=>usados[b]-usados[a])].filter((x,i,a)=>x&&!base.includes(x)&&a.indexOf(x)===i);
+ [...base,...extra].forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;if($('#fCon').value===x)b.classList.add('on');b.onclick=()=>{[...ch.children].forEach(y=>y.classList.remove('on'));b.classList.add('on');$('#fCon').value=x};ch.append(b)});
+ const nb=document.createElement('button');nb.type='button';nb.textContent='+ Nueva opción';nb.style.borderStyle='dashed';
+ nb.onclick=()=>{const w=document.createElement('span');w.style.cssText='display:flex;gap:6px;width:100%';const i=document.createElement('input');i.placeholder='Nombre de la opción';i.style.flex='1';const ok=document.createElement('button');ok.type='button';ok.textContent='Agregar';ok.style.cssText='background:var(--g);color:#fff;border-color:var(--g)';
+  const add=()=>{const v=i.value.trim().slice(0,40);if(!v)return;const l=misOpc(tipo);if(!l.includes(v))l.push(v);ls.set('fb_opc_'+tipo,JSON.stringify(l));$('#fCon').value=v;pintarChips()};
+  ok.onclick=add;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};w.append(i,ok);nb.replaceWith(w);i.focus()};
+ ch.append(nb);
+}
 function abrir(t,loc){
  tipo=t;const c=TIPOS[t];$('#fTit').textContent=c.tit;$('#fErr').textContent='';
  $('#fMonto').value='';$('#fCon').value='';$('#fFecha').value=hoy();
  $('#fConBox').style.display=c.con===false?'none':'';$('#fConLbl').textContent=c.lbl;
- const ch=$('#fChips');ch.textContent='';
- c.chips.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>{[...ch.children].forEach(y=>y.classList.remove('on'));b.classList.add('on');$('#fCon').value=x==='Otro'?'':x;if(x==='Otro')$('#fCon').focus()};ch.append(b)});
+ pintarChips();
  $('#fLocBox').style.display=t==='renta'?'':'none';
  if(t==='renta'){
   locSel=loc?loc.id:null;const lc=$('#fLocs');lc.textContent='';
