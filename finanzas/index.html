@@ -180,9 +180,9 @@ const nomMes=m=>{const[y,mm]=m.split('-');return MESES[+mm-1]+' '+y};
 const mover=(m,k)=>{let[y,mm]=m.split('-').map(Number);mm+=k;while(mm>12){mm-=12;y++}while(mm<1){mm+=12;y--}return y+'-'+pad(mm)};
 const TIPOS={
  venta:{tit:'Corte del día',lbl:'',chips:[],con:false},
- gasto:{tit:'Gasto',lbl:'En qué se gastó',chips:['Luz','Agua','Gasolina','Fletes','Sueldos','Teléfono','Mantenimiento','Otro']},
+ gasto:{tit:'Gasto',lbl:'En qué se gastó',chips:['Luz','Agua','Gasolina S10','Fletes','Sueldos','Teléfono','Mantenimiento','Otro']},
  compra:{tit:'Compra a proveedor',lbl:'Proveedor',chips:[]},
- retiro:{tit:'Gasto personal',lbl:'En qué',chips:['Semana de Josh','Limpieza casa','Gasolina coches','Súper y comida','Papá','Mamá','Otro']},
+ retiro:{tit:'Gasto personal',lbl:'En qué',chips:['Semana de Josh','Limpieza casa','Gasolina Teramont, Sentra o Ibiza','Súper y comida','Papá','Mamá','Otro']},
  obra:{tit:'Obra del edificio',lbl:'En qué',chips:['Material','Mano de obra','Permisos','Instalaciones','Otro']},
  renta:{tit:'Cobrar renta',lbl:'',chips:[],con:false}
 };
