@@ -42,15 +42,15 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 .k.hi{grid-column:1/-1;background:var(--gl);color:light-dark(#0d2a15,#f0fff0)}
 .k.hi b{font-size:32px}
 #estado{font-size:13px;opacity:.85;margin-top:10px;min-height:18px}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.2);border-radius:14px;padding:4px;margin-top:14px}
-.seg button{border:0;background:none;color:#fff;min-height:44px;border-radius:10px;font-weight:600;font-size:16px;opacity:.8}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:rgba(0,0,0,.2);border-radius:14px;padding:4px;margin-top:14px}
+.seg button{border:0;background:none;color:#fff;min-height:44px;border-radius:10px;font-weight:600;font-size:14px;opacity:.8;padding:0 2px}
 .seg button.on{background:#fff;color:var(--g);opacity:1}
 </style>
 <header><div class="wrap">
 <div class="top"><span class="brand">Biorganics · finanzas</span>
 <div class="mes"><button id="prev" aria-label="Mes anterior">‹</button><button id="next" aria-label="Mes siguiente">›</button></div></div>
 <div id="mesTxt">&nbsp;</div>
-<div class="seg" role="tablist"><button id="vB" role="tab">Biorganics</button><button id="vF" role="tab">Familia</button></div>
+<div class="seg" role="tablist"><button id="vB" role="tab" data-vista="B">Biorganics</button><button id="vR" role="tab" data-vista="R">Rentas</button><button id="vF" role="tab" data-vista="F">Familia</button><button id="vT" role="tab" data-vista="T">Todo</button></div>
 <div class="big">
 <div class="k hi"><small id="lQ">Ganancia de Biorganics</small><b id="kQ">$0</b></div>
 <div class="k"><small id="l1"></small><b id="k1">$0</b></div>
@@ -75,9 +75,9 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <button data-t="gasto" data-v="B"><i>−</i>Gasto</button>
 <button data-t="compra" data-v="B"><i>▣</i>Compra a proveedor</button>
 <button data-t="retiro" data-v="F"><i>⌂</i>Gasto personal</button>
-<button data-t="obra" data-v="F"><i>▲</i>Obra</button>
 <button data-t="deuda" data-v="F"><i>%</i>Pagar deuda</button>
-<button data-t="renta" data-v="F" class="r"><i>✓</i>Cobrar renta</button>
+<button data-t="renta" data-v="R" class="r"><i>✓</i>Cobrar renta</button>
+<button data-t="obra" data-v="R"><i>▲</i>Obra</button>
 </div>
 
 <style>
@@ -147,6 +147,8 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 <div class="bar"><div id="rBar"></div></div>
 <div class="locs" id="locs"></div></div>
 <div id="dBox" style="display:none;margin-top:18px"><div class="rhead"><h2 id="dTit">Deudas</h2><span id="dSum"></span></div><div class="list" id="dList"></div></div>
+<div id="tBox" style="display:none;margin-top:18px"><h2 id="tTit">Este mes y el año</h2><div class="list" id="tTabla"></div>
+<h2 style="margin-top:18px" id="tTit2">Mes por mes</h2><div class="list" id="tMeses"></div></div>
 <div id="hist" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px dashed var(--line);font-size:14px"></div>
 
 <style>
@@ -158,6 +160,10 @@ header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-to
 .row .t small{color:var(--mut);font-size:13px}
 .row .m{font-weight:700;white-space:nowrap}
 .row .m.in{color:var(--okt)}
+.row .m.neg{color:var(--badt)}
+.row .m.tm{min-width:92px;text-align:right;font-weight:600}
+.row.tot{background:light-dark(#eef6ef,#16261a)}
+.row.tot .m.tm,.row.tot b{font-weight:800}
 .row .x{background:none;border:0;color:var(--mut);width:44px;height:44px;font-size:18px}
 .row .del{display:flex;gap:6px}
 .row .del button{border:0;border-radius:8px;padding:8px 10px;font-size:14px}
@@ -256,7 +262,7 @@ const TIPOS={
 };
 const PD=/^Deuda · /;const esDeuda=m=>m.tipo==='retiro'&&PD.test(m.concepto||'');
 const ETQ={venta:'Venta',gasto:'Gasto',compra:'Compra',retiro:'Personal',obra:'Obra',renta:'Renta'};
-let vista=ls.get('fb_vista')==='F'?'F':'B',mes=mesDe(hoy()),movs=[],locales=[],tipo='venta',locSel=null,editLoc=null,borrando=null,cargando=0;
+let vista=['B','R','F','T'].includes(ls.get('fb_vista'))?ls.get('fb_vista'):'B',mes=mesDe(hoy()),movs=[],locales=[],tipo='venta',locSel=null,editLoc=null,borrando=null,cargando=0;
 
 async function api(body){
  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,pin:PIN})});
@@ -267,7 +273,7 @@ async function cargar(){
  $('#estado').textContent='Actualizando…';
  cargarCaja();
  try{
-  const meses=[mover(mes,-1),mes,mover(mes,1)].join(',');
+  const y=mes.slice(0,4),ms=[];for(let i=1;i<=12;i++)ms.push(y+'-'+pad(i));ms.push(mover(y+'-01',-1),mover(y+'-12',1));const meses=ms.join(',');
   const r=await fetch(API+'?pin='+encodeURIComponent(PIN)+'&meses='+meses);const j=await r.json();
   if(yo!==cargando)return;
   if(!j.ok){if(j.error==='pin'){ls.del('fb_pin');PIN='';gate('PIN incorrecto.')}return}
@@ -281,30 +287,36 @@ function render(){
  const v=sum('venta'),g=sum('gasto')+sum('compra');
  const deuM=movs.filter(m=>esDeuda(m)&&m.mes===mes),deu=deuM.reduce((a,m)=>a+(+m.monto||0),0);
  const gan=v-g,rc=sum('renta'),per=sum('retiro')-deu,ob=sum('obra');
- const F=vista==='F';
- $('#vB').classList.toggle('on',!F);$('#vF').classList.toggle('on',F);
- $('#vB').setAttribute('aria-selected',!F);$('#vF').setAttribute('aria-selected',F);
- const L=F?[['Ganancia de Biorganics',gan],['Rentas cobradas',rc],['Gastos personales',per],['Obra del edificio',ob]]:[['Vendido',v],['Gastos',sum('gasto')],['Compras a proveedores',sum('compra')],['Pasa a la familia',Math.max(0,gan)]];
- L.forEach(([l,n],i)=>{$('#l'+(i+1)).textContent=l;$('#k'+(i+1)).textContent=fmt(n)});
- $('#lQ').textContent=F?'Le queda a la familia':'Ganancia de Biorganics';
- $('#kQ').textContent=fmt(F?gan+rc-per-deu-ob:gan);
- $('#k5').textContent=fmt(deu);$('#k5box').style.display=F?'':'none';
- $('#nota').textContent=F?'Entra: ganancia de Biorganics y rentas. Sale: gastos personales, deudas y obra.':'Solo cuenta lo del negocio. La ganancia es lo que puede pasar a la familia.';
- document.querySelectorAll('.btns button').forEach(b=>b.style.display=b.dataset.v===vista?'':'none');
- $('#rBox').style.display=F?'':'none';
+ const V=vista,F=V==='F',RR=V==='R',T=V==='T';
+ document.querySelectorAll('.seg button').forEach(b=>{const on=b.dataset.vista===V;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+ const rent=movs.filter(m=>m.tipo==='renta'&&m.mes===mes);
+ const esper=locales.filter(l=>l.estado!=='Vacío').reduce((a,l)=>a+(+l.renta||0),0),cob=rent.reduce((a,m)=>a+(+m.monto||0),0);
+ const sob=rc-ob,queda=gan+sob-per-deu,entro=v+rc,salio=g+per+deu+ob;
+ const CFG={
+  B:{q:['Ganancia de Biorganics',gan],L:[['Vendido',v],['Gastos',sum('gasto')],['Compras a proveedores',sum('compra')],['Pasa a la familia',Math.max(0,gan)]],n:'Solo cuenta lo del negocio. La ganancia es lo que puede pasar a la familia.'},
+  R:{q:['Quedó de las rentas',sob],L:[['Rentas cobradas',rc],['Faltan por cobrar',Math.max(0,esper-cob)],['Obra del edificio',ob],['Rentas esperadas',esper]],n:'Las rentas pagan la obra del edificio. Lo que sobra pasa a la familia.'},
+  F:{q:['Le queda a la familia',queda],L:[['Ganancia de Biorganics',gan],['Sobra de rentas',sob],['Gastos de la casa',per],['Pagos de deudas',deu]],n:'Entra: la ganancia de Biorganics y lo que sobra de las rentas. Sale: gastos de la casa y deudas.'},
+  T:{q:['Quedó en total',queda],L:[['Entró (ventas y rentas)',entro],['Salió (todo lo demás)',salio],['Ganancia de Biorganics',gan],['Sobra de rentas',sob]],n:'Todo junto: Biorganics, rentas, obra, casa y deudas.'}
+ }[V];
+ CFG.L.forEach(([l,n],i)=>{$('#l'+(i+1)).textContent=l;$('#k'+(i+1)).textContent=fmt(n)});
+ $('#lQ').textContent=CFG.q[0];$('#kQ').textContent=fmt(CFG.q[1]);$('#k5box').style.display='none';
+ $('#nota').textContent=CFG.n;
+ document.querySelectorAll('.btns button').forEach(b=>b.style.display=b.dataset.v===V?'':'none');
+ $('.btns').style.display=T?'none':'';
+ $('#rBox').style.display=RR?'':'none';
+ $('#tBox').style.display=T?'':'none';
+ if(T)pintarTodo();
  const porD={};deuM.forEach(m=>{const k=m.concepto.replace(PD,'');porD[k]=(porD[k]||0)+(+m.monto||0)});
  const dk=Object.keys(porD).sort((a,b)=>porD[b]-porD[a]);
- $('#dBox').style.display=F&&dk.length?'':'none';$('#dTit').textContent='Deudas pagadas en '+MESES[+mes.slice(5)-1];$('#dSum').textContent=fmt(deu);
+ $('#dBox').style.display=(F||T)&&dk.length?'':'none';$('#dTit').textContent='Deudas pagadas en '+MESES[+mes.slice(5)-1];$('#dSum').textContent=fmt(deu);
  const dl=$('#dList');dl.textContent='';dk.forEach(k=>dl.append(fila(k,'',fmt(porD[k]))));
  const viejo=mes<'2026-12',dic=mes==='2026-12';
  $('#hist').style.display=viejo||dic?'block':'none';
  $('#hist').textContent=viejo?'Este mes viene del Excel de tu papá y de eleventa. Las rentas son el total del año repartido parejo entre los meses, no lo que pagó cada local.':'Lo de antes del 14 de diciembre viene del Excel de tu papá. De aquí en adelante, todo se anota en la app.';
- $('#caja').style.display=!F&&caja?'':'none';
- $('#cajaNota').style.display=!F&&cajaV1?'block':'none';
- const tiposVista=F?['retiro','obra','renta']:['venta','gasto','compra'];
- const rent=movs.filter(m=>m.tipo==='renta'&&m.mes===mes);
+ $('#caja').style.display=V==='B'&&caja?'':'none';
+ $('#cajaNota').style.display=V==='B'&&cajaV1?'block':'none';
+ const tiposVista={B:['venta','gasto','compra'],R:['renta','obra'],F:['retiro'],T:['venta','gasto','compra','renta','obra','retiro']}[V];
  const pagado={};rent.forEach(m=>pagado[m.local]=(pagado[m.local]||0)+(+m.monto||0));
- const esper=locales.filter(l=>l.estado!=='Vacío').reduce((a,l)=>a+(+l.renta||0),0),cob=rent.reduce((a,m)=>a+(+m.monto||0),0);
  $('#rTit').textContent='Rentas de '+MESES[+mes.slice(5)-1];
  $('#rSum').textContent=fmt(cob)+' de '+fmt(esper);
  $('#rBar').style.width=(esper?Math.min(100,cob/esper*100):0)+'%';
@@ -335,6 +347,27 @@ function render(){
   else{const x=document.createElement('button');x.className='x';x.setAttribute('aria-label','Borrar');x.textContent='×';x.onclick=()=>{borrando=m.id;render()};r.append(x)}
   lista.append(r);
  });
+}
+
+function totMes(mm){
+ const s=t=>movs.filter(m=>m.tipo===t&&m.mes===mm).reduce((a,m)=>a+(+m.monto||0),0);
+ const deu=movs.filter(m=>esDeuda(m)&&m.mes===mm).reduce((a,m)=>a+(+m.monto||0),0);
+ const o={v:s('venta'),c:s('compra'),g:s('gasto'),r:s('renta'),ob:s('obra'),p:s('retiro')-deu,d:deu};
+ o.gan=o.v-o.c-o.g;o.sob=o.r-o.ob;o.q=o.gan+o.sob-o.p-o.d;o.e=o.v+o.r;o.sa=o.c+o.g+o.ob+o.p+o.d;return o;
+}
+function pintarTodo(){
+ const y=mes.slice(0,4),hasta=+mes.slice(5),M=totMes(mes),A={};
+ const ms=[];for(let i=1;i<=hasta;i++)ms.push(y+'-'+pad(i));
+ ms.map(totMes).forEach(o=>Object.keys(o).forEach(k=>A[k]=(A[k]||0)+o[k]));
+ $('#tTit').textContent=MESES[hasta-1].replace(/^./,c=>c.toUpperCase())+' y lo que va de '+y;
+ const filas=[['Vendido','v',1],['Compras a proveedores','c',-1],['Gastos del negocio','g',-1],['Ganancia de Biorganics','gan',0],['Rentas','r',1],['Obra del edificio','ob',-1],['Gastos de la casa','p',-1],['Pagos de deudas','d',-1],['Quedó','q',0]];
+ const t=$('#tTabla');t.textContent='';
+ const h=mk('div','row');h.append(mk('div','t'),mk('span','m tm','Mes'),mk('span','m tm','Año'));h.style.fontSize='13px';h.style.color='var(--mut)';t.append(h);
+ filas.forEach(([l,k,sg])=>{const r=mk('div','row'+(sg===0?' tot':''));const tt=mk('div','t');tt.append(mk('b',null,l));
+  const f=n=>sg<0&&n?'−'+fmt(n):fmt(n);r.append(tt,mk('span','m tm',f(M[k])),mk('span','m tm',f(A[k])));t.append(r)});
+ $('#tTit2').textContent='Mes por mes '+y;
+ const l=$('#tMeses');l.textContent='';
+ ms.slice().reverse().forEach(mm=>{const o=totMes(mm);const r=fila(nomMes(mm).replace(/^./,c=>c.toUpperCase()),'Entró '+fmt(o.e)+' · Salió '+fmt(o.sa),fmt(o.q),o.q>=0?'in':'neg');r.style.cursor='pointer';r.onclick=()=>{mes=mm;render();scrollTo(0,0)};l.append(r)});
 }
 
 // ---- Caja (punto de venta): resumen que sube la caja a la hoja de Google (conector v2) ----
@@ -480,8 +513,7 @@ $('#gForm').addEventListener('submit',e=>{
  PIN=p;ls.set('fb_pin',p);$('#gate').classList.remove('on');$('#gPin').value='';cargar();
 });
 $('#salir').onclick=()=>{ls.del('fb_pin');PIN='';movs=[];caja=null;cajaV1=false;cajaHora=0;render();gate()};
-$('#vB').onclick=()=>{vista='B';ls.set('fb_vista','B');borrando=null;render();cargarCaja()};
-$('#vF').onclick=()=>{vista='F';ls.set('fb_vista','F');borrando=null;render()};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{vista=b.dataset.vista;ls.set('fb_vista',vista);borrando=null;render();if(vista==='B')cargarCaja()});
 $('#prev').onclick=()=>{mes=mover(mes,-1);borrando=null;render();cargar()};
 $('#next').onclick=()=>{mes=mover(mes,1);borrando=null;render();cargar()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cargar()});
