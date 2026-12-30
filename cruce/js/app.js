@@ -5,7 +5,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const take = (a, n) => mix(a).slice(0, n);
-const { ic, bot, deco } = D;
+const { ic, bot } = D;
 
 /* ---------- datos ---------- */
 const WORDS = CURSO.flatMap((u, ui) => u.terms.map((t, i) => ({ id: u.id + ':' + i, ui, en: t[0], es: t[1], def: t[2], s: t[3], ss: t[4] })));
@@ -33,7 +33,7 @@ const RETOS = [
 
 /* ---------- guardado ---------- */
 const KEY = 'cruce:v1';
-const fresh = () => ({ xp: 0, days: {}, streak: 0, best: 0, last: '', shields: 1, done: {}, skip: 0, words: {}, miss: [], goal: 30, sfx: true, tap: true, tema: 'oscuro', mic: true, reto: '', casos: 0, sprint: 0 });
+const fresh = () => ({ xp: 0, days: {}, streak: 0, best: 0, last: '', shields: 1, done: {}, skip: 0, words: {}, miss: [], goal: 30, sfx: true, tap: true, modo: 'auto', mic: true, reto: '', casos: 0, sprint: 0 });
 let S = fresh();
 try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -217,7 +217,7 @@ const choose = (x) => {
 };
 const views = {
   card({ w }) {
-    frame(`<h2>Palabra nueva</h2><div class="new"><p class="big">${sayBtn(w.en)}<span>${esc(w.en)}</span></p><p class="es">${esc(w.es)}</p><p>${esc(w.def)}</p></div>
+    frame(`<h2>Palabra nueva</h2><div class="new cont k${w.ui % 5}"><p class="big">${sayBtn(w.en)}<span>${esc(w.en)}</span></p><p class="es">${esc(w.es)}</p><p>${esc(w.def)}</p></div>
       <div class="card"><p class="big mid">${sayBtn(w.s)}<span>${esc(w.s)}</span></p><p class="mut">${esc(w.ss)}</p></div>`, '<button class="btn" id="go">Ya la tengo</button>');
     $('#go').onclick = () => { S.words[w.id] ||= { b: 0, d: key() }; R.i++; R.cards = (R.cards || 0) + 1; next(); };
   },
@@ -248,7 +248,7 @@ const views = {
     a.focus({ preventScroll: true });
   },
   build(x) {
-    frame(ask(x) + `<div class="line" role="group" aria-label="Tu frase"></div><div class="bank">${x.t.map((t, i) => `<span class="slot"><button class="tile" data-i="${i}">${esc(t)}</button></span>`).join('')}</div>${S.xp < 60 ? '<p class="mut tip">Toca una palabra o arrástrala a su lugar.</p>' : ''}`, '<button class="btn" id="chk" disabled>Revisar</button>');
+    frame(ask(x) + `<div class="line" role="group" aria-label="Tu frase"></div><div class="bank">${x.t.map((t, i) => `<span class="slot"><button class="tile k${i % 5}" data-i="${i}">${esc(t)}</button></span>`).join('')}</div>${S.xp < 60 ? '<p class="mut tip">Toca una palabra o arrástrala a su lugar.</p>' : ''}`, '<button class="btn" id="chk" disabled>Revisar</button>');
     if (x.t.length > 11) $('.body>div').classList.add('largo');
     const line = $('.line'), slots = $$('.slot'), tiles = $$('.tile'), ans = x.a.split(' ');
     slots.forEach(s => { s.style.width = s.offsetWidth + 'px'; s.style.height = s.offsetHeight + 'px'; });
@@ -258,7 +258,7 @@ const views = {
     const home = t => slots[t.dataset.i].append(t);
     arm(() => line.querySelector('.tile'), () => {
       const p = inLine(), got = p.map(t => norm(t.textContent));
-      if (norm(p.map(t => t.textContent).join(' ')) === norm(x.a)) { p.forEach(t => t.classList.add('good')); return settle(true, x); }
+      if (norm(p.map(t => t.textContent).join(' ')) === norm(x.a)) { p.forEach(t => t.classList.add('good')); line.classList.add('sale'); return settle(true, x); }
       const k = inOrder(got, ans.map(norm)), bad = p.length - k.size, left = ans.length - p.length;
       p.forEach((t, i) => t.classList.toggle('bad', !k.has(i)));
       miss(x, bad ? `${bad === 1 ? 'La palabra marcada no va ahí.' : 'Las palabras marcadas no van ahí.'} Muévelas o cámbialas.`.replace('Muévelas o cámbialas', bad === 1 ? 'Muévela o cámbiala' : 'Muévelas o cámbialas') : `Vas bien. ${left === 1 ? 'Te falta 1 palabra.' : `Te faltan ${left} palabras.`}`);
@@ -285,7 +285,7 @@ const views = {
       if (!g || e.pointerId !== g.id) return;
       if (!g.ghost) {
         if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return;
-        g.ghost = g.t.cloneNode(true); g.ghost.className = 'tile ghost'; g.ghost.style.width = g.w + 'px'; stage.append(g.ghost);
+        g.ghost = g.t.cloneNode(true); g.ghost.className = 'tile ghost ' + [...g.t.classList].find(c => /^k\d/.test(c)); g.ghost.style.width = g.w + 'px'; stage.append(g.ghost);
         g.hole = document.createElement('i'); g.hole.className = 'hole'; g.hole.style.cssText = `width:${g.w}px;height:${g.h}px`;
         if (g.t.parentNode === line) line.insertBefore(g.hole, g.t);
         g.t.classList.add('lift'); g.t.classList.remove('bad');
@@ -379,29 +379,24 @@ const guide = (ui) => { const u = CURSO[ui]; sheet(`<div><h2>${esc(u.en)}</h2><p
 /* ---------- pantallas ---------- */
 let tab = 'ruta';
 const TABS = [['ruta', 'Ruta'], ['repaso', 'Repaso'], ['casos', 'Casos'], ['palabras', 'Palabras'], ['yo', 'Avance']];
-const PTS = [50, 28, 40, 66, 74, 52, 34], GAP = 112;
-const DEC = [['nopal', 'cajas'], ['fabrica', 'nopal'], ['cajas', 'fabrica'], ['nopal', 'grua'], ['fabrica', 'cajas'], ['cajas', 'nopal'], ['grua', 'cajas'], ['nopal', 'fabrica'], ['cajas', 'pino'], ['pino', 'grua'], ['fabrica', 'pino'], ['pino', 'cajas']];
-
 const screens = {
   ruta() {
     const h = here(), t = S.days[key()] || 0, n = Math.floor(new Date(key() + 'T12:00') / 864e5), first = Math.floor(new Date('2026-12-30T12:00') / 864e5);
     const r = RETOS[((n - first) % RETOS.length + RETOS.length) % RETOS.length], did = S.reto === key();
     const mon = (new Date().getDay() + 6) % 7, wk = [...'LMMJVSD'].map((l, i) => { const k = plus(i - mon); return { l, k, on: !!S.days[k] }; });
-    const pts = PTS.map((x, i) => [x, 72 + i * GAP]), H = 72 + 6 * GAP + 80;
-    const d = `M50 0` + pts.map(([x, y], i) => { const [px, py] = i ? pts[i - 1] : [50, 0], m = (y - py) / 2; return `C${px} ${py + m} ${x} ${y - m} ${x} ${y}`; }).join('') + `C${pts[6][0]} ${H - 40} 50 ${H - 40} 50 ${H}`;
-    return `<section class="hero"><div class="cap"><h1>${h ? (S.xp ? 'Sigue rumbo a Chicago' : 'De Pachuca a Chicago, en inglés') : 'Llegaste a Chicago'}</h1></div>
-      <div class="glass"><div class="hd"><small>${h ? `${esc(CURSO[h[0]].place)}, ${STOPS[h[1]][1].toLowerCase()}` : 'Ruta completa'}</small><small>${t >= S.goal ? 'Meta cumplida' : 'Hoy'}: <b>${t} de ${S.goal}</b></small><h2>${h ? esc(CURSO[h[0]].title) : 'A repasar'}</h2></div>
-      <div class="sem" role="img" aria-label="Días practicados esta semana: ${wk.filter(w => w.on).length}">${wk.map(w => `<i class="${w.on ? 'on' : ''} ${w.k === key() ? 'hoy' : ''}">${w.on ? ic.ok : w.l}</i>`).join('')}</div>
-      <button class="btn dark" id="cont">${h ? (S.xp ? 'Continuar' : 'Empezar') : 'Repasar'}</button></div></section>
-      <section class="reto"><h2>Reto del día</h2><p>${esc(r[0])}</p>${did ? '<p><b>Ya lo hiciste. Mañana hay otro.</b></p>' : '<button class="btn" id="reto">Traducirlo</button>'}</section>
-      <div class="cinta" aria-hidden="true"><p>${[1, 2].map(() => CURSO[h ? h[0] : 11].terms.map(t => `<span>${esc(t[0])}</span>`).join('')).join('')}</p></div>`
+    return `<section class="puerto"><div class="pluma" aria-hidden="true"><i></i></div>
+      <div class="cuelga">${D.izaje}<div class="cont k${h ? (h[0] + h[1]) % 5 : 0}">
+        <p>${S.xp ? (h ? `${esc(CURSO[h[0]].place)}: ${STOPS[h[1]][1].toLowerCase()}` : 'Ruta completa') : 'Inglés para comerciar con Estados Unidos'}</p>
+        <h1>${h ? esc(CURSO[h[0]].title) : 'Llegaste a Chicago'}</h1>
+        <div class="sem" role="img" aria-label="Días practicados esta semana: ${wk.filter(w => w.on).length}">${wk.map(w => `<i class="${w.on ? 'on' : ''} ${w.k === key() ? 'hoy' : ''}">${w.on ? ic.ok : w.l}</i>`).join('')}</div>
+        <p>${t >= S.goal ? `Meta de hoy cumplida: ${t} puntos` : `Hoy: ${t} de ${S.goal} puntos`}</p>
+        <button class="btn" id="cont">${h ? (S.xp ? 'Continuar' : 'Empezar') : 'Repasar'}</button></div></div>${D.muelle}</section>
+      <section class="reto"><h2>Reto del día</h2><p>${esc(r[0])}</p>${did ? '<b>Ya lo hiciste. Mañana hay otro.</b>' : '<button class="btn" id="reto">Traducirlo</button>'}</section>`
       + CURSO.map((u, ui) => {
         const ok = open(ui);
-        return (ui === 6 ? `<div class="river">${D.river}</div>` : '') + `<section class="unit c${ui % 5} ${ok ? '' : 'locked'}"><div class="sign"><h2>${esc(u.title)}</h2><p>${esc(u.place)}, nivel ${u.level}</p>${ok ? `<button data-guide="${ui}">Apuntes</button>` : `<button data-jump="${ui}">Saltar aquí</button>`}</div>
-        <div class="path" style="height:${H}px"><svg class="way" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--edge)" stroke-width="60" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="var(--rd)" stroke-width="56" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="#EABF4B" stroke-width="4" stroke-dasharray="20 16" vector-effect="non-scaling-stroke"/></svg>
-        <div style="position:absolute;left:4%;top:${70 + 3 * GAP - 40}px">${deco[DEC[ui][0]]}</div><div style="position:absolute;right:5%;top:${72 + 5 * GAP - 40}px">${deco[DEC[ui][1]]}</div>
-        ${STOPS.map(([k, name], i) => { const [x, y] = pts[i], done = S.done[lid(ui, i)], c = can(ui, i), now = h && h[0] === ui && h[1] === i, right = x < 51;
-          return `<button class="stop ${done ? 'done' : c ? '' : 'off'} ${now ? 'now' : ''}" style="left:${x}%;top:${y}px" data-play="${ui},${i}" ${c ? '' : 'disabled'} aria-label="${name}, ${esc(u.title)}${done ? ', hecho' : c ? '' : ', bloqueado'}">${done ? ic.ok : c ? ic[k] : ic.candado}</button><span class="tag ${now ? 'now' : ''}" aria-hidden="true" style="top:${y}px;${right ? `left:calc(${x}% + 56px)` : `right:calc(${100 - x}% + 56px)`}">${name}</span>`; }).join('')}</div></section>`;
+        return (ui === 6 ? `<div class="river">${D.river}</div>` : '') + `<section class="patio ${ok ? '' : 'locked'}"><div class="lugar"><h2>${esc(u.title)}</h2><p>${esc(u.place)}, nivel ${u.level}</p>${ok ? `<button data-guide="${ui}">Apuntes</button>` : `<button data-jump="${ui}">Saltar aquí</button>`}</div>
+        <div class="pila">${STOPS.map(([k, name], i) => { const done = S.done[lid(ui, i)], c = can(ui, i), now = h && h[0] === ui && h[1] === i;
+          return `<button class="cont k${(ui + i) % 5} ${done ? 'done' : c ? '' : 'off'} ${now ? 'now' : ''}" data-play="${ui},${i}" ${c ? '' : 'disabled'} aria-label="${name}, ${esc(u.title)}${done ? ', hecho' : c ? '' : ', bloqueado'}">${now ? D.izaje : ''}<span>${name}</span>${done ? ic.ok : c ? ic[k] : ic.candado}</button>`; }).join('')}</div></section>`;
       }).join('');
   },
   repaso() {
@@ -413,14 +408,14 @@ const screens = {
       ${SR ? row('r5', 'mic', 'Pronunciación', 'Di frases y revisa si se te entiende', '', seen < 4 || !canMic()) : ''}</div></div>`;
   },
   casos() {
-    return `<div class="cap"><h1>¿Cuánto cuesta ponerlo en Estados Unidos?</h1><p>Cada caso es un embarque distinto. Lees los datos en inglés y calculas arancel, cuotas y costo final, como lo haría un importador.</p></div><div class="pane">
+    return `<div class="cap"><h1>Cuánto cuesta de verdad</h1><p>Cada caso es un embarque distinto. Lees los datos en inglés y calculas arancel, cuotas y costo final, como lo haría un importador.</p></div><div class="pane">
       <button class="btn" id="caso">Nuevo caso</button>
       <div class="nums"><div><b>${S.casos}</b><span>resueltos</span></div><div><b class="sm">0.3464%</b><span>MPF</span></div><div><b class="sm">0.125%</b><span>HMF, solo barco</span></div></div>
       <div class="card"><h2>La receta</h2><dl class="facts"><div><dt>Customs value</dt><dd>piezas × precio</dd></div><div><dt>Duty</dt><dd>valor × tasa</dd></div><div><dt>MPF</dt><dd>mín. $34.58, máx. $670.86</dd></div><div><dt>HMF</dt><dd>solo si va por barco</dd></div><div><dt>Landed cost</dt><dd>todo sumado</dd></div></dl>
       <small class="mut">Mínimo y máximo del MPF vigentes del 1 de octubre de 2026 al 30 de septiembre de 2027. Los productos y sus tasas son inventados para practicar.</small></div></div>`;
   },
   palabras() {
-    return `<div class="cap"><h1>${WORDS.length} palabras del comercio</h1></div><div class="pane"><div class="filters"><input type="search" id="q" placeholder="Busca en inglés o español" aria-label="Buscar palabra"><select id="fu" aria-label="Unidad"><option value="">Todas las unidades</option>${CURSO.map((u, i) => `<option value="${i}">${esc(u.title)}</option>`).join('')}</select><select id="fs" aria-label="Estado"><option value="">Todas</option><option value="1">Las que ya vi</option><option value="2">Las que me cuestan</option></select></div><ul class="words" id="list"></ul></div>`;
+    return `<div class="cap"><h1>${WORDS.length} palabras del comercio</h1></div><div class="pane"><div class="filters"><input type="search" id="q" placeholder="Busca en inglés o español" aria-label="Buscar palabra"><select id="fu" aria-label="Unidad"><option value="">Unidades</option>${CURSO.map((u, i) => `<option value="${i}">${esc(u.title)}</option>`).join('')}</select><select id="fs" aria-label="Estado"><option value="">Estado</option><option value="1">Las que ya vi</option><option value="2">Las que me cuestan</option></select></div><ul class="words" id="list"></ul></div>`;
   },
   yo() {
     const W = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return [d, S.days[key(d)] || 0]; }), max = Math.max(S.goal, ...W.map(w => w[1]));
@@ -428,10 +423,11 @@ const screens = {
     return `<div class="cap"><h1>Tu avance</h1></div><div class="pane"><div class="nums"><div><b>${S.streak}</b><span>días de racha</span></div><div><b>${known}</b><span>palabras firmes</span></div><div><b class="${S.xp > 999 ? 'md' : ''}">${S.xp}</b><span>puntos</span></div></div>
       <p>Tu mejor racha: ${S.best} ${S.best === 1 ? 'día' : 'días'}. Comodines: ${S.shields}. Cada uno salva un día que faltes; ganas otro cada 7 días seguidos.</p>
       <h2>Esta semana</h2><div class="week">${W.map(([d, v]) => `<div><span>${v || ''}</span><p style="height:${100 * v / max}%"></p><span>${'dlmmjvs'[d.getDay()].toUpperCase()}</span></div>`).join('')}</div>
-      <h2>Pasaporte</h2><p>Un sello por cada examen aprobado.</p><div class="roja"><div class="pass"><h3>De Pachuca a Chicago</h3><p>${CURSO.filter((u, i) => S.done[lid(i, 6)]).length} de ${CURSO.length} sellos</p><ul>${CURSO.map((u, i) => `<li><i class="${S.done[lid(i, 6)] ? 'on' : ''}">${S.done[lid(i, 6)] ? ic.ok : ''}</i>${esc(u.place.split(',')[0])}</li>`).join('')}</ul></div></div>
+      <h2>Tu barco</h2><p>${CURSO.filter((u, i) => S.done[lid(i, 6)]).length} de ${CURSO.length} contenedores a bordo. Subes uno por cada examen aprobado.</p>
+      <div class="barco"><ul>${CURSO.map((u, i) => `<li class="${S.done[lid(i, 6)] ? 'cont k' + i % 5 : ''}">${esc(u.place.split(',')[0])}</li>`).join('')}</ul><svg viewBox="0 0 400 72" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--casco)" d="M0 0h400l-32 60H36z"/><path fill="#D11A3A" d="M28 46h347l-7 14H36z"/><path fill="var(--mar)" d="M0 56q25-10 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v16H0z"/></svg></div>
       <div class="card"><h2>Ajustes</h2>
         <div class="set"><label for="goal">Meta diaria</label><select id="goal">${[[15, 'Leve, 15'], [30, 'Normal, 30'], [50, 'Fuerte, 50'], [80, 'Con todo, 80']].map(([v, n]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-        <div class="set"><label for="tema">Tema</label><select id="tema"><option value="oscuro" ${S.tema === 'oscuro' ? 'selected' : ''}>Oscuro</option><option value="claro" ${S.tema === 'claro' ? 'selected' : ''}>Claro</option></select></div>
+        <div class="set"><label for="modo">Tema</label><select id="modo">${[['auto', 'Como el teléfono'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([v, n]) => `<option value="${v}" ${S.modo === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="set"><label for="tap">Decir la palabra al tocarla</label><input type="checkbox" id="tap" ${S.tap ? 'checked' : ''}></div>
         <div class="set"><label for="sfx">Sonidos</label><input type="checkbox" id="sfx" ${S.sfx ? 'checked' : ''}></div>
         ${SR ? `<div class="set"><label for="mic">Ejercicios de hablar</label><input type="checkbox" id="mic" ${S.mic ? 'checked' : ''}></div>` : ''}</div>
@@ -499,7 +495,7 @@ const wire = {
   yo() {
     $('#goal').onchange = e => { S.goal = +e.target.value; save(); top(); };
     $('#tap').onchange = e => { S.tap = e.target.checked; save(); };
-    $('#tema').onchange = e => { S.tema = e.target.value; save(); luz(); };
+    $('#modo').onchange = e => { S.modo = e.target.value; save(); luz(); };
     $('#sfx').onchange = e => { S.sfx = e.target.checked; save(); };
     if ($('#mic')) $('#mic').onchange = e => { S.mic = e.target.checked; micDead = false; save(); };
     const msg = t => $('#msg').textContent = t;
@@ -508,7 +504,10 @@ const wire = {
   }
 };
 const top = () => { $('#top').innerHTML = `<div><b>Cruce</b><span title="Racha">${ic.fuego}${S.streak}</span><span title="Puntos">${ic.xp}${S.xp}</span></div>`; };
-const luz = () => { document.documentElement.dataset.theme = S.tema; const h = new Date().getHours(), l = h >= 5 && h < 8 ? 'amanecer' : h >= 8 && h < 17 ? 'dia' : h >= 17 && h < 20 ? 'tarde' : 'noche', el = $('#scene'); if (el.dataset.l === l) return; el.dataset.l = document.documentElement.dataset.luz = l; el.innerHTML = D.scene(l); };
+// Tema y luz del puerto según la hora
+const night = matchMedia('(prefers-color-scheme: dark)');
+const luz = () => { const h = new Date().getHours(), d = document.documentElement.dataset; d.theme = S.modo === 'auto' ? (night.matches ? 'oscuro' : 'claro') : S.modo; d.luz = h >= 5 && h < 8 ? 'amanecer' : h >= 8 && h < 17 ? 'dia' : h >= 17 && h < 20 ? 'tarde' : 'noche'; };
+night.addEventListener('change', luz);
 const render = (jumpTop) => {
   luz(); document.body.dataset.modo = tab;
   checkStreak(); top();
