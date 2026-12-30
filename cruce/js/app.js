@@ -33,7 +33,7 @@ const RETOS = [
 
 /* ---------- guardado ---------- */
 const KEY = 'cruce:v1';
-const fresh = () => ({ xp: 0, days: {}, streak: 0, best: 0, last: '', shields: 1, done: {}, skip: 0, words: {}, miss: [], goal: 30, sfx: true, mic: true, reto: '', casos: 0, sprint: 0 });
+const fresh = () => ({ xp: 0, days: {}, streak: 0, best: 0, last: '', shields: 1, done: {}, skip: 0, words: {}, miss: [], goal: 30, sfx: true, tap: true, tema: 'oscuro', mic: true, reto: '', casos: 0, sprint: 0 });
 let S = fresh();
 try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -98,8 +98,8 @@ const near = (w, f) => { const same = WORDS.filter(x => x.ui === w.ui && x.id !=
 const mk = {
   card: w => ({ k: 'card', w }),
   en2es: w => ({ k: 'pick', w: w.id, h: '¿Qué significa?', big: w.en, say: w.en, a: w.es, o: mix([w.es, ...near(w, 'es')]), why: `${w.s} = ${w.ss}` }),
-  es2en: w => ({ k: 'pick', w: w.id, h: '¿Cómo se dice en inglés?', big: w.es, a: w.en, o: mix([w.en, ...near(w, 'en')]), why: `${w.s} = ${w.ss}`, after: w.en }),
-  def: w => ({ k: 'pick', w: w.id, h: '¿Qué palabra es?', phrase: w.def, say: w.def, a: w.en, o: mix([w.en, ...near(w, 'en')]), why: `${w.en} = ${w.es}`, after: w.en }),
+  es2en: w => ({ k: 'pick', w: w.id, h: '¿Cómo se dice en inglés?', en: 1, big: w.es, a: w.en, o: mix([w.en, ...near(w, 'en')]), why: `${w.s} = ${w.ss}`, after: w.en }),
+  def: w => ({ k: 'pick', w: w.id, h: '¿Qué palabra es?', en: 1, phrase: w.def, say: w.def, a: w.en, o: mix([w.en, ...near(w, 'en')]), why: `${w.en} = ${w.es}`, after: w.en }),
   listen: w => canSay() ? { k: 'pick', w: w.id, h: 'Escucha y elige', audio: w.en, a: w.es, o: mix([w.es, ...near(w, 'es')]), why: `${w.en} = ${w.es}` } : mk.en2es(w),
   type: w => ({ k: 'type', w: w.id, h: 'Escríbelo en inglés', big: w.es, a: w.en, why: `${w.s} = ${w.ss}` }),
   dict: w => canSay() ? { k: 'type', w: w.id, h: 'Escribe lo que escuchas', audio: w.s, a: w.s, why: w.ss } : mk.build(w),
@@ -107,10 +107,11 @@ const mk = {
   order: (es, en, id) => { const t = en.split(' '); const x = take([...new Set(WORDS.flatMap(q => q.s.toLowerCase().replace(/[.?]/g, '').split(' ')))].filter(q => !t.some(r => norm(r) === norm(q))), t.length > 10 ? 2 : 3); return { k: 'build', w: id, h: 'Arma la frase en inglés', phrase: es, a: en, t: mix([...t, ...x]) }; },
   speak: w => canMic() ? { k: 'speak', w: w.id, h: 'Dilo en voz alta', a: w.s, why: w.ss } : mk.build(w),
   pairs: ws => ({ k: 'pairs', h: 'Une las parejas', ws }),
-  fix: (f) => ({ k: 'pick', h: 'Completa la frase', phrase: f[0], a: f[1], o: mix([f[1], ...f[2]]), why: f[3], after: f[0].replace('___', f[1]) }),
+  fix: (f) => ({ k: 'pick', h: 'Completa la frase', en: 1, phrase: f[0], a: f[1], o: mix([f[1], ...f[2]]), why: f[3], after: f[0].replace('___', f[1]) }),
   quiz: (q) => ({ k: 'pick', h: '¿Cómo funciona?', phrase: q[0], a: q[1], o: mix([q[1], ...q[2]]), why: q[3] }),
-  talk: (u, i) => ({ k: 'talk', h: u.talk.title, u, i, a: u.talk.lines[i][1], o: mix([u.talk.lines[i][1], ...u.talk.lines[i][2]]), why: u.talk.lines[i][3], after: u.talk.lines[i][1] })
+  talk: (u, i) => ({ k: 'talk', en: 1, h: u.talk.title, u, i, a: u.talk.lines[i][1], o: mix([u.talk.lines[i][1], ...u.talk.lines[i][2]]), why: u.talk.lines[i][3], after: u.talk.lines[i][1] })
 };
+const enSay = (t) => { if (S.tap) say(t.replace(/[.,?]$/, '')); };
 const lesson = (ui, n) => {
   const u = CURSO[ui], W = WORDS.filter(w => w.ui === ui);
   if (n < 3) {
@@ -139,13 +140,16 @@ let stageY = 0, R = null; // sesión en curso
 const start = (o) => { R = { i: 0, good: 0, bad: 0, combo: 0, total: 0, ...o, q: [...o.q] }; R.total = R.q.length; stage.hidden = false; document.body.dataset.modo = 'leccion'; stageY = scrollY; $('#view').hidden = $('#top').hidden = $('#tabs').hidden = true; document.body.style.overflow = 'hidden'; $$('body>header,body>main,body>nav').forEach(e => e.inert = true); next(); };
 const quit = () => { window.speechSynthesis?.cancel(); R?.stop?.(); R = null; stage.hidden = true; stage.innerHTML = ''; document.body.style.overflow = ''; $$('body>header,body>main,body>nav').forEach(e => e.inert = false); $('#view').hidden = $('#top').hidden = $('#tabs').hidden = false; render(); window.scrollTo(0, stageY); };
 const frame = (body, foot, pct = R.i / R.q.length) => {
+  stage.onpointermove = stage.onpointerup = stage.onpointercancel = null;
   stage.innerHTML = `<div class="bar"><button id="close" aria-label="Salir">${ic.x}</button><div class="meter"><i style="width:${Math.round(pct * 100)}%"></i></div><strong>${R.clock ?? (R.combo > 2 ? 'x' + R.combo : '')}</strong></div>
   <div class="body"><div>${body}</div></div><div class="foot"><div>${foot}</div></div>`;
   $('#close').onclick = () => {
     if (R.i < 2 || R.over) return quit();
     const f = $('.foot'); if ($('#leave')) return;
-    f.className = 'foot'; f.firstChild.innerHTML = '<p><b>¿Te sales?</b> Pierdes lo que llevas de esta lección.</p><button class="btn" id="stay">Seguir</button><button class="link" id="leave">Salir</button>';
-    $('#leave').onclick = quit; $('#stay').onclick = () => next(true);
+    const cls = f.className, old = f.firstChild, ask = document.createElement('div');
+    ask.innerHTML = '<h3>¿Te sales?</h3><p>Pierdes lo que llevas de esta lección.</p><button class="btn" id="stay">Seguir</button><button class="link" id="leave">Salir</button>';
+    old.replaceWith(ask); f.className = 'foot';
+    $('#leave').onclick = quit; $('#stay').onclick = () => { ask.replaceWith(old); f.className = cls; };
   };
   $$('[data-say]', stage).forEach(b => b.onclick = () => say(b.dataset.say, b.dataset.slow));
 };
@@ -154,35 +158,63 @@ const ask = (x) => `<h2>${esc(x.h)}</h2>` + (x.audio ? `<div class="listen">${sa
   + (x.big ? `<p class="big">${x.say && canSay() ? sayBtn(x.say) : ''}<span>${esc(x.big)}</span></p>` : '')
   + (x.phrase ? `<p class="phrase">${esc(x.phrase).replace('___', '<span aria-label="espacio">______</span>')}</p>` : '');
 
-const next = (again) => {
+const next = () => {
   if (!R) return;
   if (R.i >= R.q.length) return finish();
   const x = R.q[R.i];
-  R.lock = false;
+  R.lock = R.slip = false; R.reveal = null;
   views[x.k](x);
-  if (!again) { if (x.audio) say(x.audio); else if (x.say && x.k === 'pick' && x.big) say(x.say); else if (x.k === 'card') say(x.w.en); }
+  { if (x.audio) say(x.audio); else if (x.say && x.k === 'pick' && x.big) say(x.say); else if (x.k === 'card') say(x.w.en); }
   $('.body').scrollTop = 0;
 };
+const count = (x) => { R.bad++; R.combo = 0; if (x.w && !x.retry) { grade(x.w, false); S.miss = [x.w, ...S.miss.filter(m => m !== x.w)].slice(0, 40); } };
+const upd = () => { const c = $('#chk'); if (c) c.disabled = !R.ready(); };
+const arm = (ready, check) => { R.ready = ready; R.check = () => { if (!R.lock && ready()) check(); }; if ($('#chk')) $('#chk').onclick = R.check; upd(); };
+// Te equivocaste: todo se queda como lo dejaste para que lo corrijas. En examen y contrarreloj no hay segunda vuelta.
+const miss = (x, html) => {
+  if (R.exam || R.sprint) { R.reveal?.(); return settle(false, x); }
+  if (!R.slip) { count(x); R.slip = true; save(); }
+  ding(false);
+  const f = $('.foot'); f.className = 'foot no';
+  f.firstChild.innerHTML = `<h3>Casi. Corrígelo aquí mismo</h3><p role="status">${html}</p><div class="two"><button class="btn sec" id="show">Ver respuesta</button><button class="btn" id="chk">Revisar</button></div>`;
+  $('#chk').onclick = R.check; upd();
+  $('#show').onclick = () => { R.reveal?.(); settle(false, x); };
+  $('.line .bad,.opt.no:last-of-type,#ans')?.scrollIntoView({ block: 'nearest' });
+};
+// Qué palabras ya están en orden (subsecuencia común más larga)
+const inOrder = (a, b) => { const T = [...Array(a.length + 1)].map(() => Array(b.length + 1).fill(0)); for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) T[i][j] = a[i] === b[j] ? 1 + T[i + 1][j + 1] : Math.max(T[i + 1][j], T[i][j + 1]); const k = new Set(); for (let i = 0, j = 0; i < a.length && j < b.length;) if (a[i] === b[j]) { k.add(i); i++; j++; } else if (T[i + 1][j] >= T[i][j + 1]) i++; else j++; return k; };
 const settle = (ok, x, note = '') => {
   if (R.lock) return; R.lock = true;
   if (ok === null) { R.q.splice(R.i, 1); R.total--; return next(); }
-  if (ok) { R.good += !x.retry; R.combo++; } else { R.bad++; R.combo = 0; }
-  if (x.w && !x.retry) grade(x.w, ok);
+  if (ok) { if (!R.slip) { R.good += !x.retry; R.combo++; } } else if (!R.slip) count(x);
+  if (ok && !R.slip && x.w && !x.retry) grade(x.w, true);
   if (!ok && !R.exam) R.q.push({ ...x, retry: true });
-  if (!x.retry && x.w && !ok) { S.miss = [x.w, ...S.miss.filter(m => m !== x.w)].slice(0, 40); }
-  if (ok && R.fixing && x.w) S.miss = S.miss.filter(m => m !== x.w);
+  if (ok && !R.slip && R.fixing && x.w) S.miss = S.miss.filter(m => m !== x.w);
   save(); ding(ok);
   if (R.sprint) { R.i++; if (R.i > R.q.length - 5) R.q.push(...R.more()); return setTimeout(() => R && !R.over && next(), ok ? 160 : 700); }
   const f = $('.foot');
   f.className = 'foot ' + (ok ? 'ok' : 'no');
   f.setAttribute('role', 'status');
   const show = x.k === 'type' || x.k === 'build' || x.k === 'speak' || !ok;
-  f.firstChild.innerHTML = `<h3>${ok ? take(['¡Eso!', 'Muy bien', 'Así se dice', 'Correcto'], 1)[0] : 'Casi. La respuesta es:'}</h3>${show && x.a ? `<p><b>${esc(x.a)}</b></p>` : ''}${note ? `<p>${esc(note)}</p>` : ''}${x.why ? `<p>${esc(x.why)}</p>` : ''}<button class="btn" id="go">Continuar</button>`;
+  f.firstChild.innerHTML = `<h3>${ok && R.slip ? 'Ahora sí' : ok ? take(['¡Eso!', 'Muy bien', 'Así se dice', 'Correcto'], 1)[0] : 'La respuesta es:'}</h3>${show && x.a ? `<p><b>${esc(x.a)}</b></p>` : ''}${note ? `<p>${esc(note)}</p>` : ''}${x.why ? `<p>${esc(x.why)}</p>` : ''}<button class="btn" id="go">Continuar</button>`;
   $('#go').onclick = () => { R.i++; next(); };
   $('#go').focus({ preventScroll: true });
   if (x.k !== 'speak') { const t = x.after || (x.k !== 'pick' ? x.a : ''); if (t && !x.audio) say(t); }
 };
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const optsHtml = (x) => `<div class="opts">${x.o.map(o => `<button class="opt" aria-pressed="false">${esc(o)}</button>`).join('')}</div>`;
+const choose = (x) => {
+  let sel = null; const B = $$('.opts .opt');
+  R.reveal = () => { sel?.classList.add('no'); B.find(b => b.textContent === x.a).classList.add('ok'); };
+  arm(() => sel, () => {
+    if (sel.textContent === x.a) { sel.classList.add('ok'); return settle(true, x); }
+    if (R.exam || R.sprint) return miss(x, '');
+    sel.classList.add('no'); sel.disabled = true; sel.setAttribute('aria-pressed', 'false'); sel = null;
+    miss(x, 'Esa no es. Elige otra.');
+  });
+  B.forEach(b => b.onclick = () => { if (R.lock) return; sel = b; B.forEach(q => q.setAttribute('aria-pressed', q === b)); if (R.sprint) return R.check(); if (x.en) enSay(b.textContent); upd(); });
+};
 const views = {
   card({ w }) {
     frame(`<h2>Palabra nueva</h2><div class="new"><p class="big">${sayBtn(w.en)}<span>${esc(w.en)}</span></p><p class="es">${esc(w.es)}</p><p>${esc(w.def)}</p></div>
@@ -190,38 +222,80 @@ const views = {
     $('#go').onclick = () => { S.words[w.id] ||= { b: 0, d: key() }; R.i++; R.cards = (R.cards || 0) + 1; next(); };
   },
   pick(x) {
-    frame(ask(x) + `<div class="opts">${x.o.map(o => `<button class="opt" aria-pressed="false">${esc(o)}</button>`).join('')}</div>`, R.sprint ? '<p class="mut">Toca la respuesta</p>' : '<button class="btn" id="chk" disabled>Revisar</button>');
-    let sel = null;
-    const done = () => { const ok = sel.textContent === x.a; sel.classList.add(ok ? 'ok' : 'no'); if (!ok) $$('.opt').find(b => b.textContent === x.a).classList.add('ok'); settle(ok, x); };
-    $$('.opt').forEach(b => b.onclick = () => { if (R.lock) return; sel = b; $$('.opt').forEach(q => q.setAttribute('aria-pressed', q === b)); if (R.sprint) return done(); $('#chk').disabled = false; });
-    if ($('#chk')) $('#chk').onclick = done;
+    frame(ask(x) + optsHtml(x), R.sprint ? '<p class="mut">Toca la respuesta</p>' : '<button class="btn" id="chk" disabled>Revisar</button>');
+    choose(x);
   },
   talk(x) {
     const L = x.u.talk.lines;
     frame(`<h2>${esc(x.h)}</h2><div class="chat">${L.slice(0, x.i).map((l, j) => `<div class="bub ${l[0] ? 'me' : ''}">${esc(l[1])}<small>${j === x.i - 1 && !l[0] ? '' : esc(l[0] ? l[3] : l[2])}</small></div>`).join('')}</div>
-      ${sayBtn(L[x.i - 1][1])}<p class="mut">¿Qué contestas?</p><div class="opts">${x.o.map(o => `<button class="opt" aria-pressed="false">${esc(o)}</button>`).join('')}</div>`, '<button class="btn" id="chk" disabled>Contestar</button>');
-    say(L[x.i - 1][1]);
-    let sel;
-    $$('.opt').forEach(b => b.onclick = () => { if (R.lock) return; sel = b; $$('.opt').forEach(q => q.setAttribute('aria-pressed', q === b)); $('#chk').disabled = false; });
-    $('#chk').onclick = () => { const ok = sel.textContent === x.a; sel.classList.add(ok ? 'ok' : 'no'); if (!ok) $$('.opt').find(b => b.textContent === x.a).classList.add('ok'); settle(ok, x); };
+      ${sayBtn(L[x.i - 1][1])}<p class="mut">¿Qué contestas?</p>` + optsHtml(x), '<button class="btn" id="chk" disabled>Contestar</button>');
+    say(L[x.i - 1][1]); choose(x);
   },
   type(x) {
     frame(ask(x) + `<input type="text" id="ans" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="en" enterkeyhint="done" aria-label="Tu respuesta en inglés" placeholder="Escribe en inglés">`, '<button class="btn" id="chk" disabled>Revisar</button>');
-    const a = $('#ans'), go = () => { if (!a.value.trim() || R.lock) return; const c = close(a.value, x.a); a.disabled = true; settle(c > 0, x, c === 1 ? 'Te la valgo, pero revisa cómo se escribe.' : ''); };
-    a.oninput = () => $('#chk').disabled = !a.value.trim();
-    a.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
-    $('#chk').onclick = go; a.focus({ preventScroll: true });
+    const a = $('#ans');
+    arm(() => a.value.trim(), () => {
+      const c = close(a.value, x.a);
+      if (c) { a.disabled = true; return settle(true, x, c === 1 ? 'Te la valgo, pero revisa cómo se escribe.' : ''); }
+      const W = x.a.split(' '), G = a.value.trim().split(/\s+/);
+      let tip;
+      if (W.length > 3) { const k = inOrder(G.map(norm), W.map(norm)); tip = `<span class="diff">${G.map((g, i) => `<span class="${k.has(i) ? '' : 'bad'}">${esc(g)}</span>`).join(' ')}</span>${k.size === G.length ? `Vas bien. ${W.length - G.length === 1 ? 'Te falta 1 palabra.' : `Te faltan ${W.length - G.length} palabras.`}` : 'Revisa lo subrayado.'}`; }
+      else tip = `${W.length > 1 ? `Son ${W.length} palabras. ` : ''}Empieza con "${esc(W[0] === 'to' && W[1] ? 'to ' + W[1][0] : x.a[0])}" y lleva ${x.a.replace(/[^a-z]/gi, '').length} letras.`;
+      miss(x, tip); if (!R.lock) a.focus({ preventScroll: true });
+    });
+    a.oninput = upd;
+    a.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); R.check(); } };
+    a.focus({ preventScroll: true });
   },
   build(x) {
-    frame(ask(x) + `<div class="line" aria-label="Tu frase"></div><div class="bank">${x.t.map((t, i) => `<button class="tile" data-i="${i}">${esc(t)}</button>`).join('')}</div>`, '<button class="btn" id="chk" disabled>Revisar</button>');
-    const line = $('.line'), chk = $('#chk');
-    $$('.bank .tile').forEach(b => b.onclick = () => {
-      if (R.lock) return; b.classList.add('used');
-      const c = document.createElement('button'); c.className = 'tile'; c.textContent = b.textContent;
-      c.onclick = () => { if (R.lock) return; c.remove(); b.classList.remove('used'); chk.disabled = !line.children.length; };
-      line.append(c); chk.disabled = false;
+    frame(ask(x) + `<div class="line" role="group" aria-label="Tu frase"></div><div class="bank">${x.t.map((t, i) => `<span class="slot"><button class="tile" data-i="${i}">${esc(t)}</button></span>`).join('')}</div>${S.xp < 60 ? '<p class="mut tip">Toca una palabra o arrástrala a su lugar.</p>' : ''}`, '<button class="btn" id="chk" disabled>Revisar</button>');
+    if (x.t.length > 11) $('.body>div').classList.add('largo');
+    const line = $('.line'), slots = $$('.slot'), tiles = $$('.tile'), ans = x.a.split(' ');
+    slots.forEach(s => { s.style.width = s.offsetWidth + 'px'; s.style.height = s.offsetHeight + 'px'; });
+    const inLine = () => $$('.tile', line);
+    const flip = (fn) => { const E = tiles.filter(t => !t.classList.contains('lift')), a = E.map(t => t.getBoundingClientRect()); fn(); if (calm.matches) return; E.forEach((t, i) => { const b = t.getBoundingClientRect(), dx = a[i].left - b.left, dy = a[i].top - b.top; if (dx || dy) t.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); }); };
+    const clean = () => { tiles.forEach(t => t.classList.remove('bad')); upd(); };
+    const home = t => slots[t.dataset.i].append(t);
+    arm(() => line.querySelector('.tile'), () => {
+      const p = inLine(), got = p.map(t => norm(t.textContent));
+      if (norm(p.map(t => t.textContent).join(' ')) === norm(x.a)) { p.forEach(t => t.classList.add('good')); return settle(true, x); }
+      const k = inOrder(got, ans.map(norm)), bad = p.length - k.size, left = ans.length - p.length;
+      p.forEach((t, i) => t.classList.toggle('bad', !k.has(i)));
+      miss(x, bad ? `${bad === 1 ? 'La palabra marcada no va ahí.' : 'Las palabras marcadas no van ahí.'} Muévelas o cámbialas.`.replace('Muévelas o cámbialas', bad === 1 ? 'Muévela o cámbiala' : 'Muévelas o cámbialas') : `Vas bien. ${left === 1 ? 'Te falta 1 palabra.' : `Te faltan ${left} palabras.`}`);
     });
-    chk.onclick = () => settle(norm($$('.tile', line).map(b => b.textContent).join(' ')) === norm(x.a), x);
+    // Arrastre: la original se queda quieta (invisible), "ghost" sigue al dedo y "hole" aparta el lugar.
+    let g = null, dragged = false;
+    const drop = (keep) => {
+      const { t, ghost, hole } = g, from = ghost.getBoundingClientRect(); g = null; dragged = true; setTimeout(() => { dragged = false; }, 60);
+      flip(() => { if (keep) hole.isConnected ? line.insertBefore(t, hole) : home(t); hole.remove(); });
+      ghost.remove(); t.classList.remove('lift');
+      const to = t.getBoundingClientRect();
+      if (!calm.matches) t.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px) rotate(-3deg)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      clean();
+    };
+    tiles.forEach(t => {
+      t.onpointerdown = e => { if (R.lock || e.button || g) return; const b = t.getBoundingClientRect(); g = { t, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - b.left, dy: e.clientY - b.top, w: b.width, h: b.height }; };
+      t.onclick = () => { if (R.lock || dragged) return; flip(() => t.parentNode === line ? home(t) : line.append(t)); clean(); enSay(t.textContent); };
+      t.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || R.lock || t.parentNode !== line) return; e.preventDefault(); const p = inLine(), i = p.indexOf(t), o = p[i + d]; if (!o) return; flip(() => line.insertBefore(d < 0 ? t : o, d < 0 ? o : t)); t.focus(); clean(); };
+    });
+    stage.onpointermove = e => {
+      if (!g || e.pointerId !== g.id) return;
+      if (!g.ghost) {
+        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return;
+        g.ghost = g.t.cloneNode(true); g.ghost.className = 'tile ghost'; g.ghost.style.width = g.w + 'px'; stage.append(g.ghost);
+        g.hole = document.createElement('i'); g.hole.className = 'hole'; g.hole.style.cssText = `width:${g.w}px;height:${g.h}px`;
+        if (g.t.parentNode === line) line.insertBefore(g.hole, g.t);
+        g.t.classList.add('lift'); g.t.classList.remove('bad');
+      }
+      g.ghost.style.transform = `translate(${e.clientX - g.dx}px,${e.clientY - g.dy}px) rotate(-3deg) scale(1.06)`;
+      const L = line.getBoundingClientRect(), px = e.clientX - L.left, py = e.clientY - L.top;
+      if (py < -32 || py > L.height + 24) { if (g.hole.isConnected) flip(() => g.hole.remove()); return; }
+      const b = inLine().filter(t => t !== g.t).find(t => py < t.offsetTop || (py <= t.offsetTop + t.offsetHeight + 4 && px < t.offsetLeft + t.offsetWidth / 2)) || null;
+      if (g.hole.isConnected && g.before === b) return;
+      g.before = b; flip(() => line.insertBefore(g.hole, b));
+    };
+    stage.onpointerup = e => { if (!g || e.pointerId !== g.id) return; if (!g.ghost) { g = null; return; } const t = g.t, w = t.textContent; drop(true); if (t.parentNode === line) enSay(w); };
+    stage.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; g.ghost ? drop(false) : g = null; };
   },
   pairs(x) {
     frame(`<h2>${x.h}</h2><div class="pairs"></div>`, '<p class="mut">Toca una en inglés y su significado</p>');
@@ -255,10 +329,9 @@ const views = {
   num(x) {
     frame(`<h2>${esc(x.h)}</h2>${x.html}<p class="phrase">${esc(x.phrase)}</p><label class="money">$<input type="text" id="ans" inputmode="decimal" autocomplete="off" aria-label="Tu respuesta en dólares" placeholder="0.00"></label>`, '<button class="btn" id="chk" disabled>Revisar</button>');
     const a = $('#ans'), val = () => parseFloat(a.value.replace(/[^0-9.]/g, ''));
-    const go = () => { if (isNaN(val()) || R.lock) return; a.disabled = true; settle(Math.abs(val() - x.n) <= Math.max(.02, x.tol || 0), x); };
-    a.oninput = () => $('#chk').disabled = isNaN(val());
-    a.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
-    $('#chk').onclick = go;
+    arm(() => !isNaN(val()), () => { if (Math.abs(val() - x.n) <= Math.max(.02, x.tol || 0)) { a.disabled = true; return settle(true, x); } miss(x, esc(x.hint)); });
+    a.oninput = upd;
+    a.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); R.check(); } };
   }
 };
 document.addEventListener('keydown', e => {
@@ -291,7 +364,7 @@ const lid = (ui, n) => CURSO[ui].id + '-' + n;
 const open = (ui) => ui === 0 || ui <= S.skip || !!S.done[lid(ui - 1, 6)];
 const can = (ui, n) => open(ui) && (n === 0 || !!S.done[lid(ui, n - 1)] || !!S.done[lid(ui, n)]);
 const here = () => { for (let u = Math.min(S.skip, CURSO.length - 1); u < CURSO.length; u++) for (let n = 0; n < 7; n++) if (!S.done[lid(u, n)]) return [u, n]; for (let u = 0; u < CURSO.length; u++) for (let n = 0; n < 7; n++) if (!S.done[lid(u, n)]) return [u, n]; return null; };
-const play = (ui, n) => start({ q: lesson(ui, n), exam: n === 6, xp: n === 6 ? 25 : 10, title: n === 6 ? `${CURSO[ui].place}: sello conseguido` : 'Tramo completo', win: p => { S.done[lid(ui, n)] = Math.max(p, S.done[lid(ui, n)] || 0); } });
+const play = (ui, n) => start({ q: lesson(ui, n), exam: n === 6, xp: n === 6 ? 25 : 10, title: n === 6 ? `${CURSO[ui].place}: sello conseguido` : 'Tramo completo', win: p => { S.done[lid(ui, n)] = Math.max(1, p, S.done[lid(ui, n)] || 0); } });
 const jump = (ui) => start({ q: exam([...Array(ui).keys()], 15), exam: true, xp: 25, title: `Saltaste a ${CURSO[ui].place}`, text: 'Lo anterior sigue abierto por si quieres repasarlo.', win: () => { S.skip = Math.max(S.skip, ui); } });
 
 /* ---------- hojas ---------- */
@@ -310,17 +383,19 @@ const screens = {
   ruta() {
     const h = here(), t = S.days[key()] || 0, n = Math.floor(new Date(key() + 'T12:00') / 864e5), first = Math.floor(new Date('2026-12-30T12:00') / 864e5);
     const r = RETOS[((n - first) % RETOS.length + RETOS.length) % RETOS.length], did = S.reto === key();
+    const mon = (new Date().getDay() + 6) % 7, wk = [...'LMMJVSD'].map((l, i) => { const k = plus(i - mon); return { l, k, on: !!S.days[k] }; });
     const pts = PTS.map((x, i) => [x, 72 + i * GAP]), H = 72 + 6 * GAP + 80;
     const d = `M50 0` + pts.map(([x, y], i) => { const [px, py] = i ? pts[i - 1] : [50, 0], m = (y - py) / 2; return `C${px} ${py + m} ${x} ${y - m} ${x} ${y}`; }).join('') + `C${pts[6][0]} ${H - 40} 50 ${H - 40} 50 ${H}`;
     return `<section class="hero"><div class="cap"><h1>${h ? (S.xp ? 'Sigue rumbo a Chicago' : 'De Pachuca a Chicago, en inglés') : 'Llegaste a Chicago'}</h1></div>
       <div class="glass"><div class="hd"><small>${h ? `${esc(CURSO[h[0]].place)}, ${STOPS[h[1]][1].toLowerCase()}` : 'Ruta completa'}</small><small>${t >= S.goal ? 'Meta cumplida' : 'Hoy'}: <b>${t} de ${S.goal}</b></small><h2>${h ? esc(CURSO[h[0]].title) : 'A repasar'}</h2></div>
-      <div class="meter" role="img" aria-label="Meta de hoy: ${t} de ${S.goal} puntos"><i style="width:${Math.min(100, 100 * t / S.goal)}%"></i></div>
+      <div class="sem" role="img" aria-label="Días practicados esta semana: ${wk.filter(w => w.on).length}">${wk.map(w => `<i class="${w.on ? 'on' : ''} ${w.k === key() ? 'hoy' : ''}">${w.on ? ic.ok : w.l}</i>`).join('')}</div>
       <button class="btn dark" id="cont">${h ? (S.xp ? 'Continuar' : 'Empezar') : 'Repasar'}</button></div></section>
-      <section class="glass reto"><h2>Reto del día</h2><p>${esc(r[0])}</p>${did ? '<p><b>Ya lo hiciste. Mañana hay otro.</b></p>' : '<button class="btn sec" id="reto">Traducirlo</button>'}</section>`
+      <section class="reto"><h2>Reto del día</h2><p>${esc(r[0])}</p>${did ? '<p><b>Ya lo hiciste. Mañana hay otro.</b></p>' : '<button class="btn" id="reto">Traducirlo</button>'}</section>
+      <div class="cinta" aria-hidden="true"><p>${[1, 2].map(() => CURSO[h ? h[0] : 11].terms.map(t => `<span>${esc(t[0])}</span>`).join('')).join('')}</p></div>`
       + CURSO.map((u, ui) => {
         const ok = open(ui);
-        return (ui === 6 ? `<div class="river">${D.river}</div>` : '') + `<section class="unit ${ui % 2 ? 'par' : ''} ${ok ? '' : 'locked'}"><div class="sign"><h2>${esc(u.title)}</h2><p>${esc(u.place)}, nivel ${u.level}</p>${ok ? `<button data-guide="${ui}">Apuntes</button>` : `<button data-jump="${ui}">Saltar aquí</button>`}</div>
-        <div class="path" style="height:${H}px"><svg class="way" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--rd)" stroke-width="56" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="#ffc629" stroke-width="4" stroke-dasharray="20 16" vector-effect="non-scaling-stroke"/></svg>
+        return (ui === 6 ? `<div class="river">${D.river}</div>` : '') + `<section class="unit c${ui % 5} ${ok ? '' : 'locked'}"><div class="sign"><h2>${esc(u.title)}</h2><p>${esc(u.place)}, nivel ${u.level}</p>${ok ? `<button data-guide="${ui}">Apuntes</button>` : `<button data-jump="${ui}">Saltar aquí</button>`}</div>
+        <div class="path" style="height:${H}px"><svg class="way" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--edge)" stroke-width="60" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="var(--rd)" stroke-width="56" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="#EABF4B" stroke-width="4" stroke-dasharray="20 16" vector-effect="non-scaling-stroke"/></svg>
         <div style="position:absolute;left:4%;top:${70 + 3 * GAP - 40}px">${deco[DEC[ui][0]]}</div><div style="position:absolute;right:5%;top:${72 + 5 * GAP - 40}px">${deco[DEC[ui][1]]}</div>
         ${STOPS.map(([k, name], i) => { const [x, y] = pts[i], done = S.done[lid(ui, i)], c = can(ui, i), now = h && h[0] === ui && h[1] === i, right = x < 51;
           return `<button class="stop ${done ? 'done' : c ? '' : 'off'} ${now ? 'now' : ''}" style="left:${x}%;top:${y}px" data-play="${ui},${i}" ${c ? '' : 'disabled'} aria-label="${name}, ${esc(u.title)}${done ? ', hecho' : c ? '' : ', bloqueado'}">${done ? ic.ok : c ? ic[k] : ic.candado}</button><span class="tag ${now ? 'now' : ''}" aria-hidden="true" style="top:${y}px;${right ? `left:calc(${x}% + 56px)` : `right:calc(${100 - x}% + 56px)`}">${name}</span>`; }).join('')}</div></section>`;
@@ -350,9 +425,11 @@ const screens = {
     return `<div class="cap"><h1>Tu avance</h1></div><div class="pane"><div class="nums"><div><b>${S.streak}</b><span>días de racha</span></div><div><b>${known}</b><span>palabras firmes</span></div><div><b class="${S.xp > 999 ? 'md' : ''}">${S.xp}</b><span>puntos</span></div></div>
       <p>Tu mejor racha: ${S.best} ${S.best === 1 ? 'día' : 'días'}. Comodines: ${S.shields}. Cada uno salva un día que faltes; ganas otro cada 7 días seguidos.</p>
       <h2>Esta semana</h2><div class="week">${W.map(([d, v]) => `<div><span>${v || ''}</span><p style="height:${100 * v / max}%"></p><span>${'dlmmjvs'[d.getDay()].toUpperCase()}</span></div>`).join('')}</div>
-      <h2>Pasaporte</h2><p>Un sello por cada examen aprobado.</p><div class="pass">${CURSO.map((u, i) => `<div class="stamp ${S.done[lid(i, 6)] ? 'on' : ''}">${esc(u.place)}</div>`).join('')}</div>
+      <h2>Pasaporte</h2><p>Un sello por cada examen aprobado.</p><div class="roja"><div class="pass"><h3>De Pachuca a Chicago</h3><p>${CURSO.filter((u, i) => S.done[lid(i, 6)]).length} de ${CURSO.length} sellos</p><ul>${CURSO.map((u, i) => `<li><i class="${S.done[lid(i, 6)] ? 'on' : ''}">${S.done[lid(i, 6)] ? ic.ok : ''}</i>${esc(u.place.split(',')[0])}</li>`).join('')}</ul></div></div>
       <div class="card"><h2>Ajustes</h2>
         <div class="set"><label for="goal">Meta diaria</label><select id="goal">${[[15, 'Leve, 15'], [30, 'Normal, 30'], [50, 'Fuerte, 50'], [80, 'Con todo, 80']].map(([v, n]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="set"><label for="tema">Tema</label><select id="tema"><option value="oscuro" ${S.tema === 'oscuro' ? 'selected' : ''}>Oscuro</option><option value="claro" ${S.tema === 'claro' ? 'selected' : ''}>Claro</option></select></div>
+        <div class="set"><label for="tap">Decir la palabra al tocarla</label><input type="checkbox" id="tap" ${S.tap ? 'checked' : ''}></div>
         <div class="set"><label for="sfx">Sonidos</label><input type="checkbox" id="sfx" ${S.sfx ? 'checked' : ''}></div>
         ${SR ? `<div class="set"><label for="mic">Ejercicios de hablar</label><input type="checkbox" id="mic" ${S.mic ? 'checked' : ''}></div>` : ''}</div>
       <div class="card"><h2>Respaldo</h2><p>Tu avance se guarda en este teléfono. Copia el código para pasarlo a otro o por si borras el navegador.</p><button class="btn sec" id="copy">Copiar mi código</button><label for="code">Pegar un código</label><textarea id="code" rows="2" autocomplete="off"></textarea><button class="btn sec" id="load">Recuperar avance</button><p id="msg" role="status"></p></div>
@@ -373,12 +450,12 @@ const newCase = () => {
   const from = ship ? ['Veracruz', 'Houston', 'by ship'] : take([['Puebla', 'Dallas', 'by truck'], ['Monterrey', 'San Antonio', 'by truck'], ['Querétaro', 'Chicago', 'by truck']], 1)[0];
   const facts = [['Product', p[0]], ['Quantity', units.toLocaleString('en-US') + ' units'], ['Price, FOB', $m(price) + ' per unit'], ['Route', `${from[0]} to ${from[1]}, ${from[2]}`], ['Qualifies for USMCA', tm ? 'Yes, and it is claimed' : 'No'], ['Duty rate', tm ? 'Free under USMCA' : rate + '%'], ...(tm ? [] : [['Section 301 duty', '10%']]), ['International freight', $m(freight)], ['Customs broker', $m(broker)]];
   const html = `<div class="card"><dl class="facts">${facts.map(f => `<div><dt>${f[0]}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl></div>`;
-  const q = (phrase, n, why, tol) => ({ k: 'num', h: `Caso: ${p[1]}`, html, phrase, n, a: $m(n), why, tol });
-  const L = [q('What is the customs value?', v, `${units} × ${$m(price)}. El flete internacional no entra en el valor de aduana de EE. UU.`)];
-  if (tm) L.push({ k: 'pick', h: 'T-MEC', phrase: 'The goods qualify and USMCA is claimed. Which costs disappear?', a: 'The duty and the MPF', o: mix(['The duty and the MPF', 'Only the freight', 'All the costs', 'Only the broker fee']), why: 'Con T-MEC bien reclamado no se paga el arancel ni el MPF. Flete, broker y HMF siguen.' });
-  else L.push(q('What is the total duty, including Section 301?', r2(duty + extra), `${$m(v)} × ${rate}% = ${$m(duty)}, más 10% de Section 301 = ${$m(extra)}.`, .03), q('What is the MPF?', mpf, `${$m(v)} × 0.3464% = ${$m(r2(v * .003464))}.${mpf === 34.58 ? ' Queda debajo del mínimo, así que se paga $34.58.' : mpf === 670.86 ? ' Pasa del máximo, así que se paga $670.86.' : ''}`));
-  L.push(ship ? q('What is the HMF?', hmf, `Va por barco: ${$m(v)} × 0.125%.`) : { k: 'pick', h: 'HMF', phrase: 'Do you pay the harbor maintenance fee?', a: 'No, the goods travel by truck', o: mix(['No, the goods travel by truck', 'Yes, 0.125% of the value', 'Yes, 0.3464% of the value']), why: 'El HMF es solo para carga marítima.' });
-  L.push(q('What is the total landed cost?', total, [$m(v), !tm && $m(r2(duty + extra)), !tm && $m(mpf), ship && $m(hmf), $m(freight), $m(broker)].filter(Boolean).join(' + '), .1), q('What is the landed cost per unit?', unit, `${$m(total)} ÷ ${units}. Lo compraste a ${$m(price)}.`, .02));
+  const q = (phrase, n, why, hint, tol) => ({ k: 'num', h: `Caso: ${p[1]}`, html, phrase, n, a: $m(n), why, hint, tol });
+  const L = [q('What is the customs value?', v, `${units} × ${$m(price)}. El flete internacional no entra en el valor de aduana de EE. UU.`, 'Multiplica las piezas por el precio. El flete no entra aquí.')];
+  if (tm) L.push({ k: 'pick', en: 1, h: 'T-MEC', phrase: 'The goods qualify and USMCA is claimed. Which costs disappear?', a: 'The duty and the MPF', o: mix(['The duty and the MPF', 'Only the freight', 'All the costs', 'Only the broker fee']), why: 'Con T-MEC bien reclamado no se paga el arancel ni el MPF. Flete, broker y HMF siguen.' });
+  else L.push(q('What is the total duty, including Section 301?', r2(duty + extra), `${$m(v)} × ${rate}% = ${$m(duty)}, más 10% de Section 301 = ${$m(extra)}.`, 'Saca la tasa normal y el 10% de Section 301, los dos sobre el valor en aduana, y súmalos.', .03), q('What is the MPF?', mpf, `${$m(v)} × 0.3464% = ${$m(r2(v * .003464))}.${mpf === 34.58 ? ' Queda debajo del mínimo, así que se paga $34.58.' : mpf === 670.86 ? ' Pasa del máximo, así que se paga $670.86.' : ''}`, 'Es 0.3464% del valor. Luego revisa el mínimo de $34.58 y el máximo de $670.86.'));
+  L.push(ship ? q('What is the HMF?', hmf, `Va por barco: ${$m(v)} × 0.125%.`, 'Es 0.125% del valor en aduana.') : { k: 'pick', en: 1, h: 'HMF', phrase: 'Do you pay the harbor maintenance fee?', a: 'No, the goods travel by truck', o: mix(['No, the goods travel by truck', 'Yes, 0.125% of the value', 'Yes, 0.3464% of the value']), why: 'El HMF es solo para carga marítima.' });
+  L.push(q('What is the total landed cost?', total, [$m(v), !tm && $m(r2(duty + extra)), !tm && $m(mpf), ship && $m(hmf), $m(freight), $m(broker)].filter(Boolean).join(' + '), 'Suma el valor, los impuestos y cuotas que apliquen, el flete y el broker.', .1), q('What is the landed cost per unit?', unit, `${$m(total)} ÷ ${units}. Lo compraste a ${$m(price)}.`, 'Divide el costo total entre las piezas.', .02));
   start({ q: L, xp: 15, title: 'Caso resuelto', text: `Cada pieza cuesta ${$m(unit)} puesta en ${from[1]}, no ${$m(price)}.`, win: () => { S.casos++; } });
 };
 
@@ -418,6 +495,8 @@ const wire = {
   },
   yo() {
     $('#goal').onchange = e => { S.goal = +e.target.value; save(); top(); };
+    $('#tap').onchange = e => { S.tap = e.target.checked; save(); };
+    $('#tema').onchange = e => { S.tema = e.target.value; save(); luz(); };
     $('#sfx').onchange = e => { S.sfx = e.target.checked; save(); };
     if ($('#mic')) $('#mic').onchange = e => { S.mic = e.target.checked; micDead = false; save(); };
     const msg = t => $('#msg').textContent = t;
@@ -426,11 +505,11 @@ const wire = {
   }
 };
 const top = () => { $('#top').innerHTML = `<div><b>Cruce</b><span title="Racha">${ic.fuego}${S.streak}</span><span title="Puntos">${ic.xp}${S.xp}</span></div>`; };
-const luz = () => { const h = new Date().getHours(), l = h >= 5 && h < 8 ? 'amanecer' : h >= 8 && h < 17 ? 'dia' : h >= 17 && h < 20 ? 'tarde' : 'noche', el = $('#scene'); if (el.dataset.l === l) return; el.dataset.l = document.documentElement.dataset.luz = l; el.innerHTML = D.scene(l); };
+const luz = () => { document.documentElement.dataset.theme = S.tema; const h = new Date().getHours(), l = h >= 5 && h < 8 ? 'amanecer' : h >= 8 && h < 17 ? 'dia' : h >= 17 && h < 20 ? 'tarde' : 'noche', el = $('#scene'); if (el.dataset.l === l) return; el.dataset.l = document.documentElement.dataset.luz = l; el.innerHTML = D.scene(l); };
 const render = (jumpTop) => {
   luz(); document.body.dataset.modo = tab;
   checkStreak(); top();
-  $('#tabs').innerHTML = TABS.map(([k, n]) => `<button data-t="${k}" ${tab === k ? 'aria-current="page"' : ''}>${ic[k]}${n}</button>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, n]) => `<button data-t="${k}" ${tab === k ? 'aria-current="page"' : ''}><span>${ic[k]}</span>${n}</button>`).join('');
   $$('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(true); });
   $('#view').innerHTML = screens[tab](); wire[tab]();
   if (jumpTop) window.scrollTo(0, 0);
