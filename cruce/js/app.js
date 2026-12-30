@@ -273,9 +273,12 @@ const views = {
       if (!calm.matches) t.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px) rotate(-3deg)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
       clean();
     };
+    // El toque se atiende al levantar el dedo; click queda para teclado y lectores de pantalla.
+    let tapped = 0;
+    const tap = t => { if (R.lock) return; flip(() => t.parentNode === line ? home(t) : line.append(t)); clean(); enSay(t.textContent); };
     tiles.forEach(t => {
       t.onpointerdown = e => { if (R.lock || e.button || g) return; const b = t.getBoundingClientRect(); g = { t, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - b.left, dy: e.clientY - b.top, w: b.width, h: b.height }; };
-      t.onclick = () => { if (R.lock || dragged) return; flip(() => t.parentNode === line ? home(t) : line.append(t)); clean(); enSay(t.textContent); };
+      t.onclick = () => { if (!dragged && !tapped) tap(t); };
       t.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || R.lock || t.parentNode !== line) return; e.preventDefault(); const p = inLine(), i = p.indexOf(t), o = p[i + d]; if (!o) return; flip(() => line.insertBefore(d < 0 ? t : o, d < 0 ? o : t)); t.focus(); clean(); };
     });
     stage.onpointermove = e => {
@@ -294,7 +297,7 @@ const views = {
       if (g.hole.isConnected && g.before === b) return;
       g.before = b; flip(() => line.insertBefore(g.hole, b));
     };
-    stage.onpointerup = e => { if (!g || e.pointerId !== g.id) return; if (!g.ghost) { g = null; return; } const t = g.t, w = t.textContent; drop(true); if (t.parentNode === line) enSay(w); };
+    stage.onpointerup = e => { if (!g || e.pointerId !== g.id) return; if (!g.ghost) { const t = g.t; g = null; clearTimeout(tapped); tapped = setTimeout(() => { tapped = 0; }, 400); return tap(t); } const t = g.t, w = t.textContent; drop(true); if (t.parentNode === line) enSay(w); };
     stage.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; g.ghost ? drop(false) : g = null; };
   },
   pairs(x) {
