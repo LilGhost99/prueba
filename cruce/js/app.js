@@ -518,6 +518,7 @@ const render = (jumpTop) => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && stage.hidden && $('#sheet').hidden && tab === 'ruta') render(); });
 render();
+try { sessionStorage.removeItem('cruce:rescate'); } catch {}
 window.__cruce = { get S() { return S; }, get R() { return R; }, WORDS, lesson };
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }

@@ -6,6 +6,19 @@
 <title>Cruce: inglés de comercio</title>
 <meta name="description" content="Aprende el inglés que se usa para comerciar entre México y Estados Unidos, un poco cada día.">
 <meta name="theme-color" content="#1746C8">
+<script>
+/* Si la app no logra arrancar (archivos viejos guardados), limpia lo guardado y recarga una vez. No toca el avance. */
+addEventListener('error', async () => {
+  const v = document.getElementById('view');
+  if (v && v.children.length) return;
+  try { if (sessionStorage.getItem('cruce:rescate')) return; sessionStorage.setItem('cruce:rescate', '1'); } catch { return; }
+  try {
+    for (const k of await caches.keys()) if (k.startsWith('cruce-')) await caches.delete(k);
+    const r = await navigator.serviceWorker?.getRegistration('./'); if (r && r.scope.includes('/cruce/')) await r.unregister();
+  } catch {}
+  location.replace(location.pathname + '?r=' + Date.now());
+}, true);
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -13,7 +26,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cruce">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <header id="top"></header>
@@ -22,9 +35,9 @@
 <div id="stage" hidden></div>
 <div id="sheet" hidden></div>
 <noscript>Cruce necesita JavaScript para funcionar.</noscript>
-<script src="js/curso-1.js"></script>
-<script src="js/curso-2.js"></script>
-<script src="js/dibujos.js"></script>
-<script src="js/app.js"></script>
+<script src="js/curso-1.js?v=6"></script>
+<script src="js/curso-2.js?v=6"></script>
+<script src="js/dibujos.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>
