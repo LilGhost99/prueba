@@ -50,18 +50,33 @@ window.D = (() => {
     <path d="M156 14h30q8 0 12 10l8 18h6v22h-56z" fill="#e8501f"/><path d="M178 20h8q5 0 8 7l6 15h-22z" fill="#bfe9f2"/><path d="M156 54h56v10h-56z" fill="#a52b08"/><path d="M4 58h150v6H4z" fill="#0d2733"/>
     ${[24, 48, 132, 172, 198].map(x => `<circle cx="${x}" cy="68" r="11" fill="#14232b"/><circle cx="${x}" cy="68" r="4.500" fill="#b9c6cb"/>`).join('')}</g>`;
 
-  const hero = `<svg class="art" viewBox="0 0 620 290" role="img" aria-label="Don Caja saluda junto a la carretera mientras pasa un tráiler">
-    <defs><linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0683a"/><stop offset="1" stop-color="#ffc45e"/></linearGradient></defs>
-    <path fill="url(#hs)" d="M0 0h620v220H0z"/><circle cx="430" cy="118" r="46" fill="#fff0c2"/>
-    <path d="M0 150 70 96l42 26 66-62 58 56 40-22 74 60 60-44 66 40 58-38 86 54v64H0z" fill="#d9663f"/>
-    <path d="M178 60l58 56-22 4-20-16-14 60-60 20z" fill="#b64a2c"/>
-    <path d="M0 176q90-34 190-12t190-6q120-30 240 8v60H0z" fill="#8c3a2b"/>
-    <g fill="#3d6b4a"><path d="M330 212v-52q0-9 8-9t8 9v14q10 0 10-14 0-6 5-6t5 6q0 24-20 24v28zM330 192q-19 0-19-22 0-6 5-6t5 6q0 12 9 12z"/><path d="M566 210v-34q0-6 6-6t6 6v34z"/></g>
-    <path d="M0 206h620v84H0z" fill="#3a424a"/><path d="M0 206h620v6H0z" fill="#e9eef0"/>
-    <path d="M0 256h620" stroke="#ffc629" stroke-width="6" stroke-dasharray="44 30"/>
-    <g transform="translate(372 166)">${trailer}</g>
-    <g transform="translate(62 48) scale(.98)">${caja()}</g>
-    <path d="M0 284q160-14 310-4t310-4v14H0z" fill="#0d3040"/></svg>`;
+  // Tráiler de frente, con faros que se prenden de noche
+  const frente = `<g><path d="M-46-128h92v124h-92z" fill="#eef3f4"/><path d="M22-128h24v124H22z" fill="#cbd8dc"/><path d="M-40-96q0-12 12-12h56q12 0 12 12v84h-80z" fill="#e8501f"/><path d="M18-108h10q12 0 12 12v84H18z" fill="#a52b08"/>
+    <path d="M-32-90q0-8 8-8h48q8 0 8 8v26h-64z" fill="#17394a"/><path d="M-32-90q0-8 8-8h20l-16 34h-12z" fill="#5fa9bd"/><path d="M-18-54h36v26h-36z" fill="#0d2733"/><path d="M-18-48h36M-18-41h36M-18-34h36" stroke="#9fb3ba" stroke-width="2"/>
+    <path d="M-44-22h88v14h-88z" fill="#c9d5d9"/><path d="M-40-8h18V6h-18zM22-8h18V6H22z" fill="#10202a"/><g fill="#fff3c4"><circle cx="-30" cy="-38" r="8"/><circle cx="30" cy="-38" r="8"/></g></g>`;
+  const rnd = (n) => (Math.sin(n * 91.7) * 43758.5) % 1;
+  const stars = [...Array(70)].map((_, k) => `<circle cx="${Math.abs(rnd(k + 1)) * 1600 | 0}" cy="${Math.abs(rnd(k + 90)) * 440 | 0}" r="${k % 5 ? 1.5 : 3}"/>`).join('');
+  const nopal = (x, y, z) => `<g transform="translate(${x} ${y}) scale(${z})"><ellipse cx="6" cy="2" rx="34" ry="6" fill="#0003"/><g fill="var(--m3)"><ellipse cx="0" cy="-28" rx="17" ry="30"/><ellipse cx="-22" cy="-66" rx="14" ry="22" transform="rotate(-24 -22 -66)"/><ellipse cx="20" cy="-72" rx="14" ry="24" transform="rotate(20 20 -72)"/></g><path d="M8-54q14 24 0 50 14-6 9-34-2-10-9-16z" fill="#0003"/></g>`;
+  // Escena completa. Lo importante vive entre x=570 y x=1030, que es lo que se ve en un celular.
+  const scene = (luz) => `<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+    <linearGradient id="g-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--c1)"/><stop offset=".55" style="stop-color:var(--c2)"/><stop offset="1" style="stop-color:var(--c3)"/></linearGradient>
+    <linearGradient id="g-e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--e1)"/><stop offset="1" style="stop-color:var(--e2)"/></linearGradient>
+    <radialGradient id="g-s"><stop offset="0" style="stop-color:var(--sun)" stop-opacity=".9"/><stop offset=".3" style="stop-color:var(--glow)" stop-opacity=".45"/><stop offset="1" style="stop-color:var(--glow)" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g-f"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs>
+    <path fill="url(#g-c)" d="M0 0h1600v560H0z"/>${luz === 'noche' ? `<g fill="#fff" opacity=".85">${stars}</g>` : ''}
+    <circle cx="930" cy="306" r="300" fill="url(#g-s)"/><circle cx="930" cy="306" r="${luz === 'noche' ? 40 : 60}" fill="var(--sun)"/>
+    ${luz === 'noche' ? '' : '<g fill="#fff" opacity=".28"><path d="M560 330q22-30 56-16 26-34 64-8 40-6 44 24zM1040 270q20-24 48-12 26-28 58-4 34-4 38 16zM240 250q26-34 66-16 30-34 74-6 40-4 46 22z"/></g>'}
+    <g transform="translate(0 -110)"><g transform="translate(0 136) scale(1 .75)"><path fill="var(--m1)" d="M0 470 130 390l90 60 150-120 120 110 90-50 110 70 90-84 80 66 100-46 120 84 130-130 110 96 120-70 160 130v60H0z"/>
+    <path fill="var(--m2)" d="M0 520 160 440l120 60 170-96 130 92 90-40 110 60h60l110-70 100 50 150-90 160 96 120-50 120 60v60H0z"/><path fill="#0000001f" d="m450 404 130 92-64 40-60-40zM1200 406l160 96-90 30-50-50z"/>
+    <path fill="var(--m3)" d="M0 548q200-50 420-14t380-6q220-26 400 8t400-20v60H0z"/>
+    </g><path fill="url(#g-e)" d="M0 544h1600v566H0z"/><path fill="var(--glow)" opacity=".22" d="M0 544h1600v26q-800 40-1600 0z"/>
+    <path fill="var(--rd)" d="M812 544h20l645 566H263z"/><path d="M811 544h3L302 1110h-39zM830 544h3l644 566h-39z" fill="#eef3f4" opacity=".85"/>
+    <path fill="#ffc629" d="M821 556h3l1 14h-5zM819 584h6l2 22h-9zM816 626h12l3 34h-17zM811 684h21l5 50h-30zM804 768h34l8 74h-49zM792 888h55l24 222h-103z"/>
+    ${nopal(500, 640, 1.1)}${nopal(1110, 660, 1.3)}${nopal(220, 720, 1.8)}${nopal(1430, 740, 2)}${nopal(976, 600, .55)}
+    <ellipse cx="893" cy="676" rx="64" ry="9" fill="#0004"/><g transform="translate(893 670) scale(1.05)">${frente}</g>
+    ${luz === 'dia' ? '' : '<g><circle cx="861" cy="630" r="42" fill="url(#g-f)"/><circle cx="925" cy="630" r="42" fill="url(#g-f)"/><path d="M850 640h86l90 180H760z" fill="#ffe28a" opacity=".16"/></g>'}
+    <ellipse cx="700" cy="752" rx="112" ry="15" fill="#0005"/><g transform="translate(576 482) scale(1.25)">${caja()}</g>
+    </g><path d="M0 0h1600v1000H0z" fill="#04101f" style="opacity:var(--shade)"/></svg>`;
 
   const river = `<svg viewBox="0 0 620 230" role="img" aria-label="Puente sobre el Río Bravo entre Nuevo Laredo y Laredo">
     <path fill="#f7b45a" d="M0 0h620v90H0z"/><path d="M0 70q150-30 310-10t310-8v60H0z" fill="#c9814a"/>
@@ -78,5 +93,5 @@ window.D = (() => {
     grua: '<svg class="deco" viewBox="0 0 92 92" aria-hidden="true"><ellipse cx="46" cy="84" rx="38" ry="5" fill="#0002"/><path d="M20 82 26 24M42 82 36 24M23 54h16M22 68h18" stroke="#1787a5" stroke-width="5"/><path d="M10 20h74v7H10z" fill="#0b5563"/><path d="M31 6 14 20M31 6l42 14" stroke="#0b5563" stroke-width="3"/><path d="M68 27v16" stroke="#0d2733" stroke-width="2"/><path d="M54 43h28v14H54z" fill="#ffc629"/></svg>',
     pino: '<svg class="deco" viewBox="0 0 92 92" aria-hidden="true"><ellipse cx="46" cy="84" rx="26" ry="5" fill="#0002"/><path d="M42 66h8v18h-8z" fill="#7a4a2b"/><path d="M46 6 66 36H57l16 20H62l12 16H18l12-16H19l16-20h-9z" fill="#2f6b4c"/><path d="M46 6 66 36H57l16 20H62l12 16H46z" fill="#24563c"/></svg>'
   };
-  return { ic, bot, hero, river, deco };
+  return { ic, bot, scene, river, deco };
 })();
