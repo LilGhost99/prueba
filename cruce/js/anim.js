@@ -49,7 +49,7 @@ window.A = (() => {
     setTimeout(() => box.remove(), 3600);
   };
 
-  // Imán (botón que sigue al dedo o al cursor), luz que sigue al puntero y ojos de Don Caja
+  // Imán (botón que sigue al dedo o al cursor), luz que sigue al puntero y ojos de Nico
   let iman = null, luz = null, foco = null, pend = 0;
   const suelta = () => { if (iman) { iman.style.translate = ''; iman.classList.remove('iman'); iman = null; } };
   const mueve = (e) => {

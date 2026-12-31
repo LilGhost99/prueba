@@ -1,4 +1,4 @@
-/* Dibujos en SVG: íconos, Don Caja (la mascota) y los productos.
+/* Dibujos en SVG: íconos, Nico (la mascota) y los productos.
    Las partes que se mueven llevan clase (ojo, pupila, cuerpo…) y se animan en css/anim.css. */
 window.D = (() => {
   const i = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -32,7 +32,7 @@ window.D = (() => {
     error: i('<path d="M12 4 2.500 20h19zM12 10v4M12 17h.01"/>')
   };
 
-  // Don Caja: un contenedor de vidrio suave con ojos grandes. El color y el astro de atrás cambian con la hora (variables en style.css).
+  // Nico: un contenedor de vidrio suave con ojos grandes. El color y el astro de atrás cambian con la hora (variables en style.css).
   // Los degradados viven una sola vez en D.defs; así no se repiten ids ni se pierden al ocultar una pantalla.
   const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <radialGradient id="dc-c" cx=".5" cy=".6" r=".72"><stop offset="0" style="stop-color:var(--dc1)"/><stop offset=".5" style="stop-color:var(--dc2)"/><stop offset=".86" style="stop-color:var(--dc3)"/><stop offset="1" stop-color="#fff"/></radialGradient>
@@ -63,7 +63,7 @@ window.D = (() => {
       ${M.map(ojo).join('')}${mood === 'triste' ? '<path class="gota" d="M58 158q10 14 0 19-10-5 0-19z" fill="#fff" opacity=".9"/>' : ''}</g>
     ${mood === 'wow' ? '<g class="chispas" style="fill:var(--as1)"><path d="M18 14q2 10 12 12-10 2-12 12-2-10-12-12 10-2 12-12zM222 6q2 9 11 11-9 2-11 11-2-9-11-11 9-2 11-11zM128 2q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7z"/></g>' : ''}</g>`;
   };
-  const bot = (m, extra = '') => `<svg class="bot ${extra}" viewBox="0 -26 240 250" role="img" aria-label="Don Caja">${caja(m)}</svg>`;
+  const bot = (m, extra = '') => `<svg class="bot ${extra}" viewBox="0 -26 240 250" role="img" aria-label="Nico">${caja(m)}</svg>`;
   const cara = (m) => `<svg class="bot carita" viewBox="4 -26 232 238" aria-hidden="true">${caja(m)}</svg>`;
 
   // Ilustraciones de los productos (96 × 96)

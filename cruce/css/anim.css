@@ -1,4 +1,4 @@
-/* Movimiento de Cruce. Solo transform y opacity en lo que se repite, para que no se trabe en el teléfono. */
+/* Movimiento de Nico. Solo transform y opacity en lo que se repite, para que no se trabe en el teléfono. */
 .don *{transform-box:fill-box}
 /* --- botón que se hunde --- */
 .btn,.pill,.redondo{position:relative;overflow:hidden;transition:transform .28s cubic-bezier(.3,1.7,.5,1),translate .32s cubic-bezier(.3,1.5,.5,1),background .2s,color .2s}.iman{transition:transform .16s,translate .08s}
@@ -48,7 +48,7 @@
 .sem .on{animation:sellito .44s cubic-bezier(.3,1.7,.5,1) both}@keyframes sellito{from{transform:scale(0) rotate(-40deg)}}
 .barco-mio{animation:mece 5s ease-in-out infinite;transform-origin:50% 100%}@keyframes mece{0%,100%{transform:rotate(-.8deg)}50%{transform:rotate(.8deg) translateY(3px)}}
 #sheet{animation:velo .24s}@keyframes velo{from{opacity:0}}#sheet>div{animation:hoja .44s cubic-bezier(.3,1.2,.4,1)}@keyframes hoja{from{transform:translateY(100%)}}
-/* --- Don Caja --- */
+/* --- Nico --- */
 .a-luna{display:none}[data-luz=noche] .a-luna{display:block}[data-luz=noche] .a-sol{display:none}
 .don .cuerpo{transform-origin:50% 100%;animation:respira 3.2s ease-in-out infinite}@keyframes respira{50%{transform:scale(1.018,.975)}}
 .don .astro{transform-origin:center;animation:astro 5s ease-in-out infinite}@keyframes astro{50%{transform:translateY(-5px) rotate(4deg)}}

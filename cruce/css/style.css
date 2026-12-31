@@ -1,4 +1,4 @@
-/* Cruce. Bloques redondos de color, negro para lo que se toca y Don Caja de vidrio.
+/* Nico. Bloques redondos de color, negro para lo que se toca y Nico de vidrio.
    Letra: Urbanist. Cuadrícula de 8. Escala: 14, 16, 20, 24, 32, 40, 64. Radios: 16 (piezas), 24 (tarjetas), 32 (bloques). */
 @font-face{font-family:Urbanist;src:url(../fonts/urbanist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--neg:#1E2026;
@@ -6,7 +6,7 @@
 --k0:var(--ama);--k1:var(--ros);--k2:var(--nar);--k3:var(--men);--k4:var(--lav);
 --bg:#F4F3EF;--sup:#fff;--ink:#1E2026;--mut:#666973;--soft:#EBEAE4;--line:#E0DED6;--pri:#1E2026;--on:#fff;--link:#4B4FD0;
 --ok:#17694F;--okbg:#CFF0E3;--bad:#B3243C;--badbg:#FFDDE1;--casco:#1E2026;--mar:#A9ABFF;
-/* Don Caja y su cielo, de día */
+/* Nico y su cielo, de día */
 --dc1:#3F9BF5;--dc2:#7DBBFA;--dc3:#BBD6FC;--as1:#FFF36B;--as2:#FFC24A;--ci1:#4C9DF6;--ci2:#BFD0FF;--ct:#0B1838;
 --f:Urbanist,"Avenir Next",system-ui,sans-serif;
 --top:calc(72px + env(safe-area-inset-top,0px));--safe:env(safe-area-inset-bottom,0px);--ease:cubic-bezier(.2,.8,.2,1)}

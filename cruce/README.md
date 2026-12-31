@@ -1,13 +1,16 @@
-# Cruce
+# Nico
 
-App para aprender, un poco cada día, el inglés que se usa para comerciar entre México y Estados Unidos.
+App para aprender comercio exterior un poco cada día. Es un proyecto de LilGhost Studio. Antes se llamaba Cruce.
 
-- 12 unidades, de Pachuca a Chicago: 84 lecciones y 144 palabras con frase de ejemplo
-- Repaso espaciado, errores, contrarreloj, oído y pronunciación
-- Casos de costo puesto en destino (arancel, MPF, HMF)
-- Racha diaria con comodines, pasaporte de sellos y respaldo del avance
+El nombre viene del NICO, el Número de Identificación Comercial: los dos dígitos que van después de la fracción arancelaria.
+
+- Curso México: 10 unidades, 70 lecciones y 28 productos para clasificar
+- Curso Estados Unidos, en inglés: 12 unidades y 84 lecciones
+- Repaso espaciado, casos, racha diaria y respaldo del avance
 - Funciona sin internet después de la primera visita
 
-No necesita instalación: es HTML, CSS y JavaScript. Para cambiar el contenido edita `js/curso-1.js` y `js/curso-2.js`.
+Es HTML, CSS y JavaScript, sin instalación. El contenido está en `js/curso-mx.js`, `js/curso-1.js` y `js/curso-2.js`.
 
-Los datos de aduanas de EE. UU. se revisaron el 30 de diciembre de 2026. Es material de estudio; para operar, confirma con un customs broker.
+Al publicar cambios, sube `V` en `sw.js` y los `?v=` de `index.html` al mismo número. La clave `cruce:v1` guarda el avance de los usuarios: no la cambies.
+
+Es material de estudio. Los códigos arancelarios del curso México todavía no se revisan uno por uno contra la tarifa vigente.
