@@ -21,6 +21,10 @@ window.D = (() => {
     reloj: i('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9.500 2.500h5"/>'),
     ok: i('<path d="m5 12.500 5 5L20 7"/>'),
     barco: i('<path d="M3 15h18l-2.500 5h-13zM6 15v-4h12v4M9 11V7h6v4M12 7V4"/>'),
+    ayuda: i('<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.800h.01"/>'),
+    abajo: i('<path d="m6 9 6 6 6-6"/>'),
+    etiqueta: i('<path d="M3 12V4h8l10 10-8 7zM7.500 8.500h.01"/>'),
+    pesos: i('<path d="M12 3v18M16.500 7.500C16 6 14.300 5.500 12 5.500c-2.500 0-4.500 1-4.500 3s2 2.800 4.500 3.300 4.800 1.200 4.800 3.500-2.200 3.200-4.800 3.200-4.500-.8-5-2.500"/>'),
     error: i('<path d="M12 4 2.500 20h19zM12 10v4M12 17h.01"/>')
   };
 
@@ -65,5 +69,6 @@ window.D = (() => {
     <path fill="#0A1B4D" d="M0 78h640v20H0z"/><path fill="#FFC51F" d="M0 74h640v5H0z"/>
     <g transform="translate(210 8)">${box(0, 0, 150, 52, ...R)}<path fill="#fff" d="M158 14h28q8 0 12 10l6 12h8v22h-54z"/><path fill="#1746C8" d="M180 20h8q4 0 6 6l5 11h-19z"/><path fill="#0A1B4D" d="M0 52h154v6H0z"/>${[22, 44, 126, 172, 196].map(x => `<circle cx="${x}" cy="62" r="10" fill="#0A1B4D"/><circle cx="${x}" cy="62" r="4" fill="#C9D6F5"/>`).join('')}</g></svg>`;
   const izaje = '<svg class="izaje" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0 6 44M100 0l94 44M100 0 60 44M100 0l40 44" stroke="var(--cable)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
-  return { ic, bot, muelle, river, izaje };
+  const flag = { mx: '<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#0B6B4F" d="M0 0h10v20H0z"/><path fill="#fff" d="M10 0h10v20H10z"/><path fill="#C8203A" d="M20 0h10v20H20z"/><circle cx="15" cy="10" r="2.400" fill="#8A6A3B"/></svg>', us: `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v20H0z"/>${[0, 2, 4, 6].map(k => `<path fill="#C8203A" d="M0 ${k * 2.86}h30v2.86H0z"/>`).join('')}<path fill="#1B2F6B" d="M0 0h13v11.4H0z"/></svg>` };
+  return { ic, bot, flag, muelle, river, izaje };
 })();
