@@ -1,0 +1,78 @@
+/* Movimiento de Cruce. Solo transform y opacity en lo que se repite, para que no se trabe en el teléfono. */
+.don *,.muelle *{transform-box:fill-box}
+/* --- botón que se hunde --- */
+.btn{position:relative;overflow:hidden;box-shadow:0 4px 0 color-mix(in srgb,var(--pri) 68%,#000);transition:transform .16s cubic-bezier(.3,1.5,.5,1),box-shadow .16s,translate .32s cubic-bezier(.3,1.5,.5,1),background .2s,color .2s}
+.btn.iman{transition:transform .16s,box-shadow .16s,translate .08s}
+.btn.oro{box-shadow:0 4px 0 #C48A00}.btn.sec{background:var(--sup);box-shadow:inset 0 0 0 1.5px var(--line),0 4px 0 var(--line)}.foot.no .btn.sec{box-shadow:inset 0 0 0 1.5px var(--link),0 4px 0 color-mix(in srgb,var(--link) 40%,transparent)}
+.btn:active:not(:disabled){transform:translateY(4px) scale(.985);box-shadow:0 0 0 #0000}.btn.sec:active:not(:disabled){box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn:disabled{box-shadow:none}
+.opt,.lec,.row,.caso,.curso,.say,.tile,.stop{transition:transform .24s cubic-bezier(.3,1.5,.5,1),border-color .16s,background .16s,box-shadow .16s,opacity .2s}
+.opt:active:not(:disabled),.lec:active:not(:disabled),.row:active:not(:disabled),.caso:active,.curso:active{transform:scale(.97)}
+.opt[aria-pressed=true]{transform:scale(1.012)}
+/* --- luz que sigue al puntero --- */
+.card,.uni,.curso,.caso,.row,.opt,.new,.prod{position:relative}
+:is(.card,.uni,.curso,.caso,.row,.opt,.hero,.new,.prod,.btn)::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(160px circle at var(--sx,50%) var(--sy,50%),color-mix(in srgb,var(--link) 18%,transparent),transparent)}
+:is(.hero,.new,.btn:not(.sec),.row.main)::before{background:radial-gradient(200px circle at var(--sx,50%) var(--sy,50%),#ffffff4d,transparent)}
+.ilum::before{opacity:1!important;transition-duration:.12s!important}
+/* --- indicador que se desliza --- */
+#tabs{position:fixed}#tabs .ind{position:absolute;top:8px;left:0;width:56px;height:32px;border-radius:16px;background:var(--soft);transition:transform .42s cubic-bezier(.3,1.35,.5,1)}
+#tabs button{position:relative;z-index:1}#tabs [aria-current] span{background:none}#tabs svg{transition:transform .32s cubic-bezier(.3,1.5,.5,1)}#tabs [aria-current] svg{transform:translateY(-1px) scale(1.12)}#tabs button:active svg{transform:scale(.84)}
+.seg{position:relative}.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--sup);box-shadow:0 1px 4px #0a1b4d29;transition:transform .36s cubic-bezier(.3,1.35,.5,1)}.seg.der::before{transform:translateX(100%)}.seg button{position:relative}.seg [aria-pressed=true]{background:none;box-shadow:none}
+/* --- íconos que se transforman --- */
+.gal{position:relative;width:24px;height:24px;display:block;color:var(--mut)}.gal i{position:absolute;top:11px;left:4px;width:9.5px;height:2.5px;border-radius:2px;background:currentColor;transform:rotate(42deg);transition:transform .36s cubic-bezier(.3,1.35,.5,1)}.gal i+i{left:10.5px;transform:rotate(-42deg)}
+.abre>summary .gal i{transform:rotate(-42deg)}.abre>summary .gal i+i{transform:rotate(42deg)}
+#cu.abierto .gal i{left:3px;width:18px;transform:rotate(45deg)}#cu.abierto .gal i+i{left:3px;transform:rotate(-45deg)}
+.v1,.v2{transition:opacity .2s,transform .32s cubic-bezier(.3,1.5,.5,1);transform-origin:12px 12px}.v2{opacity:0;transform:scale(.4)}.suena .v1{opacity:0;transform:scale(.4)}.suena .v2{opacity:1;transform:none}
+.suena .v2 path{transform-box:fill-box;transform-origin:center;animation:barra .5s ease-in-out infinite alternate}.suena .v2 path:nth-child(2n){animation-delay:-.25s}.suena .v2 path:nth-child(3){animation-delay:-.4s}@keyframes barra{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}
+/* --- botón que se expande --- */
+.words .say,.ing .say{display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;z-index:1;transition:width .36s cubic-bezier(.3,1.3,.5,1)}.say em{font:600 15px/24px var(--b);white-space:nowrap;max-width:0;opacity:0;overflow:hidden;transition:max-width .36s,opacity .2s,margin .36s}
+.words .say.mas,.ing .say.mas{width:136px;margin-right:-88px}.ing .say.mas{margin-right:0}.say.mas em{max-width:80px;opacity:1;margin-left:8px}
+/* --- arrastrar, deshacer, corregir --- */
+.herr{display:flex;justify-content:flex-end;margin:-8px 0}.undo{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;font-weight:600;color:var(--link);border-radius:12px;transition:opacity .2s}.undo:disabled{opacity:.3;cursor:default}.undo svg{width:20px;height:20px}
+.ghost{text-align:left;box-shadow:0 24px 40px #0a1b4d5c}.hole{animation:late .8s ease-in-out infinite alternate}@keyframes late{to{opacity:.4}}
+.line.sale{animation:sale 1.1s cubic-bezier(.6,-.2,.9,.4) .7s forwards}
+.opt.ok::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:16px;margin-top:-10px;border:solid var(--ok);border-width:0 3px 3px 0;transform:rotate(42deg);animation:palomita .36s cubic-bezier(.3,1.6,.5,1) both}@keyframes palomita{from{transform:rotate(-20deg) scale(0)}}
+.opt.ok{padding-right:48px}
+.foot.ok>div,.foot.no>div{animation:sube .36s cubic-bezier(.3,1.3,.5,1)}@keyframes sube{from{transform:translateY(32px);opacity:0}}
+.dice{display:grid;grid-template-columns:1fr 72px;gap:16px;align-items:center}.carita{width:72px;height:80px;animation:asoma .5s cubic-bezier(.3,1.6,.5,1)}@keyframes asoma{from{transform:translateY(48px) rotate(12deg) scale(.6);opacity:0}}
+.bar strong.racha{animation:racha .4s cubic-bezier(.3,1.8,.5,1)}@keyframes racha{from{transform:scale(1.8);color:var(--k2)}}
+.meter i{position:relative;overflow:hidden}.meter i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff80,transparent);transform:translateX(-100%);animation:brillo 2.8s ease-in-out infinite}@keyframes brillo{60%,100%{transform:translateX(100%)}}
+.codigo .on b{animation:gira .44s cubic-bezier(.3,1.4,.5,1)}@keyframes gira{from{transform:rotateX(90deg);opacity:0}}
+/* --- producto --- */
+.prod{grid-template-columns:96px 1fr;align-items:center;gap:4px 16px}.prod .ilus{width:96px;height:96px;grid-row:1/3;animation:flota 3.4s ease-in-out infinite}.prod h3{align-self:end}.prod p{align-self:start}
+@keyframes flota{50%{transform:translateY(-5px) rotate(1.5deg)}}.vapor{animation:vapor 2s ease-in-out infinite}@keyframes vapor{50%{transform:translateY(-3px);opacity:.4}}
+.intro li.con{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:center;padding:8px 0}.intro li .ilus{width:48px;height:48px}.reto .ilus{width:56px;height:56px}.reto.conilus{grid-template-columns:56px 1fr auto;gap:12px;padding-block:16px}
+/* --- final --- */
+.fin{position:relative}.lluvia{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}.lluvia i{position:absolute;top:0;width:22px;height:12px;border-radius:2px;background:repeating-linear-gradient(90deg,transparent 0 3px,#0a1b4d2e 3px 5px),var(--c)}.lluvia .k4{--c:#A9C3FF}
+.fin .bot{width:184px}.sello{position:absolute;top:24px;right:16px;z-index:2;padding:8px 16px;border:4px solid var(--ok);border-radius:8px;color:var(--ok);font:900 24px/24px var(--d);transform:rotate(12deg);background:color-mix(in srgb,var(--bg) 80%,transparent);animation:sella .5s cubic-bezier(.2,1.6,.4,1) .5s both}@keyframes sella{from{transform:rotate(-24deg) scale(3.4);opacity:0}}
+.lec.nueva{animation:nueva 1s cubic-bezier(.3,1.5,.5,1) .35s}@keyframes nueva{0%{transform:scale(1)}30%{transform:scale(1.05);box-shadow:0 0 0 6px color-mix(in srgb,var(--link) 40%,transparent)}100%{transform:none}}
+.lec.now .lat svg{animation:late2 1.2s ease-in-out infinite alternate}@keyframes late2{to{transform:scale(1.2)}}
+.lec.now .lat{background-size:24px 100%;animation:cinta 1.6s linear infinite}@keyframes cinta{to{background-position-x:24px}}
+.sem .on{animation:sellito .44s cubic-bezier(.3,1.7,.5,1) both}@keyframes sellito{from{transform:scale(0) rotate(-40deg)}}
+#top span[title] svg{transition:transform .3s}#top .sube svg{animation:salta .6s cubic-bezier(.3,1.6,.5,1)}@keyframes salta{40%{transform:scale(1.5) rotate(-14deg)}}
+.barco-mio{animation:mece 5s ease-in-out infinite;transform-origin:50% 100%}@keyframes mece{0%,100%{transform:rotate(-.8deg)}50%{transform:rotate(.8deg) translateY(3px)}}
+#sheet{animation:velo .24s}@keyframes velo{from{opacity:0}}#sheet>div{animation:hoja .44s cubic-bezier(.3,1.2,.4,1)}@keyframes hoja{from{transform:translateY(100%)}}
+/* --- Don Caja --- */
+.don .cuerpo{transform-origin:50% 100%;animation:respira 2.6s ease-in-out infinite}@keyframes respira{50%{transform:scale(1.012,.982)}}
+.don .parpado{transform-origin:center;animation:parpadea 4.4s infinite}@keyframes parpadea{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}
+.don .pupila{transform:translate(var(--px,0),var(--py,0));transition:transform .16s ease-out}
+.don .brazo-d,.don .brazo-i{transform-box:view-box}.don .brazo-d{transform-origin:196px 142px}.don .brazo-i{transform-origin:46px 150px}
+.don.feliz .brazo-d{animation:saluda 3.2s ease-in-out infinite}@keyframes saluda{0%,44%,100%{transform:none}8%,24%{transform:rotate(16deg)}16%,34%{transform:rotate(-9deg)}}
+.don.wow .cuerpo{animation:festeja .62s cubic-bezier(.3,.6,.4,1) infinite alternate}@keyframes festeja{from{transform:scale(1.05,.93)}to{transform:translateY(-16px) scale(.97,1.04)}}
+.don.wow .sombra{transform-origin:center;animation:sombra .62s infinite alternate}@keyframes sombra{to{transform:scale(.76);opacity:.12}}
+.don.wow .brazo-d{animation:agita .31s ease-in-out infinite alternate}.don.wow .brazo-i{animation:agita .31s ease-in-out infinite alternate-reverse}@keyframes agita{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}
+.don .chispas{transform-origin:center;animation:chispa .8s ease-in-out infinite alternate}@keyframes chispa{from{opacity:.2;transform:scale(.8)}}
+.don.ok .brazo-d{animation:pulgar 1.8s cubic-bezier(.3,1.5,.5,1) infinite}@keyframes pulgar{0%,50%,100%{transform:none}20%{transform:rotate(-12deg) translateY(-4px)}}
+.don.triste .cuerpo{animation:suspira 3.4s ease-in-out infinite}@keyframes suspira{50%{transform:scale(1.02,.95)}}.don .gota{animation:gota 1.9s ease-in infinite}@keyframes gota{0%{transform:scale(.2);opacity:0}30%{transform:none;opacity:1}100%{transform:translateY(38px);opacity:0}}
+.don.piensa .duda circle{animation:duda 1.6s ease-in-out infinite}.don.piensa .duda circle:nth-child(2){animation-delay:.2s}.don.piensa .duda circle:nth-child(3){animation-delay:.4s}@keyframes duda{0%,100%{opacity:.2}50%{opacity:1}}
+.don .casco{transform-origin:50% 100%}.bot:active .casco{transform:translateY(-14px) rotate(-8deg)}.don .casco{transition:transform .3s cubic-bezier(.3,1.8,.5,1)}
+/* --- el muelle --- */
+.barco{animation:barco 5s ease-in-out infinite;transform-origin:50% 100%}@keyframes barco{50%{transform:translateY(5px) rotate(.7deg)}}
+.ola1{animation:ola1 7s linear infinite}@keyframes ola1{to{transform:translateX(120px)}}.ola1.b{animation-duration:5s;animation-direction:reverse}.ola2{animation:ola2 9s linear infinite reverse}@keyframes ola2{to{transform:translateX(160px)}}
+.nubes{animation:nubes 60s ease-in-out infinite alternate}@keyframes nubes{from{transform:translateX(-60px)}to{transform:translateX(140px)}}
+.humo circle{animation:humo 3s ease-out infinite}.humo circle:nth-child(2){animation-delay:1s}.humo circle:nth-child(3){animation-delay:2s}@keyframes humo{from{transform:translate(-6px,20px) scale(.3);opacity:.9}to{transform:translate(24px,-22px) scale(1.4);opacity:0}}
+.carro{animation:carro 11s ease-in-out infinite}@keyframes carro{0%,18%,100%{transform:none}45%,70%{transform:translateX(130px)}}.cable{animation:cable 11s ease-in-out infinite}@keyframes cable{0%,100%{transform:translateY(-14px)}10%{transform:translateY(6px)}20%,42%{transform:translateY(-14px)}56%{transform:translateY(70px)}72%{transform:translateY(-14px)}}
+.camion{animation:camion 13s linear infinite}@keyframes camion{from{transform:translateX(-200px)}70%,to{transform:translateX(1000px)}}.rueda{transform-origin:center;animation:rueda .7s linear infinite}@keyframes rueda{to{transform:rotate(360deg)}}
+.muelle .gav{animation:gav 17s linear infinite}.muelle .g2{animation-duration:23s;animation-delay:-9s}@keyframes gav{from{transform:translate(-80px,96px)}25%{transform:translate(200px,60px)}50%{transform:translate(480px,92px)}75%{transform:translate(740px,56px)}to{transform:translate(1040px,84px)}}
+.quieto,.quieto *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.camion{transform:translateX(60px)}.gav{transform:translate(300px,70px)}.g2{transform:translate(220px,100px)}}

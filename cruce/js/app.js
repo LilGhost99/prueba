@@ -78,12 +78,13 @@ const due = () => Object.keys(S.words).filter(id => byId[id] && S.words[id].d <=
 
 /* ---------- voz y sonido ---------- */
 const voces = {};
+let ultima = null;
 const pickVoice = () => { const v = window.speechSynthesis?.getVoices() || [], f = (...t) => t.map(x => v.find(x)).find(Boolean) || null; voces.en = f(x => /en[-_]US/i.test(x.lang) && /Samantha|Ava|Allison|Google US|Aria|Jenny/i.test(x.name), x => /en[-_]US/i.test(x.lang), x => /^en/i.test(x.lang)); voces.es = f(x => /es[-_]MX/i.test(x.lang), x => /es[-_](US|419)/i.test(x.lang), x => /^es/i.test(x.lang)); };
 pickVoice(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = pickVoice;
 const say = (t, slow, lang = mx() ? 'es' : 'en') => {
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t); u.lang = lang === 'es' ? 'es-MX' : 'en-US'; if (voces[lang]) u.voice = voces[lang]; u.rate = slow ? .55 : lang === 'es' ? 1 : .92; speechSynthesis.speak(u);
+  const u = new SpeechSynthesisUtterance(t); u.lang = lang === 'es' ? 'es-MX' : 'en-US'; if (voces[lang]) u.voice = voces[lang]; u.rate = slow ? .55 : lang === 'es' ? 1 : .92; ultima = u; speechSynthesis.speak(u);
 };
 const canSay = () => 'speechSynthesis' in window;
 let ac;
@@ -130,7 +131,7 @@ const M = {
   eng: w => ({ k: 'pick', w: w.id, h: '¿Cómo se dice en inglés?', big: w.en, en: 1, a: w.x, o: mix([w.x, ...near(w, 'x')]), why: `${w.en} = ${w.x}`, after: w.x, lang: 'en' }),
   type: w => /^[a-záéíóúñ]{3,14}$/i.test(w.en) ? { k: 'type', w: w.id, h: 'Escribe el concepto', phrase: cap(w.es), a: w.en, why: w.def } : M.gap(w),
   pasos: p => ({ k: 'build', h: 'Pon en orden, de arriba a abajo', phrase: p[0], parts: p[1], a: p[1].join(', '), t: (() => { let t; do t = mix(p[1]); while (t.join() === p[1].join()); return t; })() }),
-  clas: (id, depth) => { const c = CLAS[id], N = ['capítulo', 'partida', 'subpartida']; return c.o.slice(0, depth).map((o, i) => ({ k: 'clas', c, i, n: Math.min(depth, c.o.length), h: `Paso ${i + 1} de ${Math.min(depth, c.o.length)}: elige ${i ? 'la' : 'el'} ${N[i]}`, a: `${o[0]} ${TXT[o[0]]}`, o: mix(o).map(x => `${x} ${TXT[x]}`), why: c.w[i] })); }
+  clas: (id, depth) => { const c = { ...CLAS[id], id }, N = ['capítulo', 'partida', 'subpartida']; return c.o.slice(0, depth).map((o, i) => ({ k: 'clas', c, i, n: Math.min(depth, c.o.length), h: `Paso ${i + 1} de ${Math.min(depth, c.o.length)}: elige ${i ? 'la' : 'el'} ${N[i]}`, a: `${o[0]} ${TXT[o[0]]}`, o: mix(o).map(x => `${x} ${TXT[x]}`), why: c.w[i] })); }
 };
 const lessonMx = (ui, n) => {
   const u = CURSO[ui], W = WORDS.filter(w => w.ui === ui), m = mix(W);
@@ -169,12 +170,16 @@ const review = (ids) => {
 /* ---------- escenario ---------- */
 const stage = $('#stage');
 let stageY = 0, R = null; // sesión en curso
-const start = (o) => { R = { i: 0, good: 0, bad: 0, combo: 0, total: 0, ...o, q: [...o.q] }; R.total = R.q.length; stage.hidden = false; document.body.dataset.modo = 'leccion'; stageY = scrollY; $('#view').hidden = $('#top').hidden = $('#tabs').hidden = true; document.body.style.overflow = 'hidden'; $$('body>header,body>main,body>nav').forEach(e => e.inert = true); next(); };
-const quit = () => { window.speechSynthesis?.cancel(); R?.stop?.(); R = null; stage.hidden = true; stage.innerHTML = ''; document.body.style.overflow = ''; $$('body>header,body>main,body>nav').forEach(e => e.inert = false); $('#view').hidden = $('#top').hidden = $('#tabs').hidden = false; render(); window.scrollTo(0, stageY); };
+let velo = 0;
+const start = (o) => { R = { i: 0, good: 0, bad: 0, combo: 0, total: 0, ...o, q: [...o.q] }; R.total = R.q.length; stage.hidden = false; document.body.dataset.modo = 'leccion'; stageY = scrollY; const tapa = () => { $('#view').hidden = $('#top').hidden = $('#tabs').hidden = true; }; document.body.style.overflow = 'hidden'; $$('body>header,body>main,body>nav').forEach(e => e.inert = true); stage.innerHTML = ''; next(); const a = A.crece(stage); clearTimeout(velo); a ? velo = setTimeout(tapa, 480) : tapa(); };
+const quit = () => { clearTimeout(velo); window.speechSynthesis?.cancel(); R?.stop?.(); R = null; stage.hidden = true; stage.innerHTML = ''; document.body.style.overflow = ''; $$('body>header,body>main,body>nav').forEach(e => e.inert = false); $('#view').hidden = $('#top').hidden = $('#tabs').hidden = false; render(); A.go($('#view'), [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 260 }); window.scrollTo(0, stageY); };
 const frame = (body, foot, pct = R.i / R.q.length) => {
   stage.onpointermove = stage.onpointerup = stage.onpointercancel = null;
-  stage.innerHTML = `<div class="bar"><button id="close" aria-label="Salir">${ic.x}</button><div class="meter"><i style="width:${Math.round(pct * 100)}%"></i></div><strong>${R.clock ?? (R.combo > 2 ? 'x' + R.combo : '')}</strong></div>
-  <div class="body"><div>${body}</div></div><div class="foot"><div>${foot}</div></div>`;
+  const val = R.clock ?? (R.combo > 2 ? 'x' + R.combo : ''), W = Math.round(pct * 100) + '%', viejo = $('.bar #close', stage);
+  const cuerpo = `<div class="body"><div>${body}</div></div><div class="foot"><div>${foot}</div></div>`;
+  if (viejo) { $$('.body,.foot', stage).forEach(e => e.remove()); stage.insertAdjacentHTML('beforeend', cuerpo); $('.bar .meter i').style.width = W; const c = $('.bar strong'); if (c.textContent !== String(val)) { c.textContent = val; c.className = ''; if (R.combo > 2) { void c.offsetWidth; c.className = 'racha'; } } }
+  else stage.innerHTML = `<div class="bar"><button id="close" aria-label="Salir">${ic.x}</button><div class="meter"><i style="width:${W}"></i></div><strong>${val}</strong></div>` + cuerpo;
+  if (viejo && !R.sprint) A.desliza($('.body>div'), 1, 56);
   $('#close').onclick = () => {
     if (R.i < 2 || R.over) return quit();
     const f = $('.foot'); if ($('#leave')) return;
@@ -183,9 +188,11 @@ const frame = (body, foot, pct = R.i / R.q.length) => {
     old.replaceWith(ask); f.className = 'foot';
     $('#leave').onclick = quit; $('#stay').onclick = () => { ask.replaceWith(old); f.className = cls; };
   };
-  $$('[data-say]', stage).forEach(b => b.onclick = () => say(b.dataset.say, b.dataset.slow, b.dataset.lang || undefined));
 };
-const sayBtn = (t, slow, lang) => `<button class="say" ${lang ? `data-lang="${lang}"` : ''} data-say="${esc(t)}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Escuchar lento' : 'Escuchar'}">${slow ? 'Lento' : ic.voz}</button>`;
+const sayBtn = (t, slow, lang) => `<button class="say" ${lang ? `data-lang="${lang}"` : ''} data-say="${esc(t)}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Escuchar lento' : 'Escuchar'}">${slow ? 'Lento' : ic.voz + '<em aria-hidden="true">Más lento</em>'}</button>`;
+let sonando = null;
+document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (!b) return; const lento = b.dataset.slow || b.classList.contains('mas'); say(b.dataset.say, lento, b.dataset.lang || undefined); suena(b); $$('.say.mas').forEach(x => { if (x !== b) x.classList.remove('mas'); }); if (b.closest('.words,.ing')) { b.classList.add('mas'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('mas'), 3600); } });
+const suena = (b) => { sonando?.classList.remove('suena'); sonando = b; if (!b || b.dataset.slow) return; b.classList.add('suena'); const fin = () => { b.classList.remove('suena'); }; clearTimeout(b._s); b._s = setTimeout(fin, 900 + b.dataset.say.length * 90); if (ultima) ultima.onend = fin; };
 const ask = (x) => `<h2>${esc(x.h)}</h2>` + (x.audio ? `<div class="listen">${sayBtn(x.audio)}${sayBtn(x.audio, 1)}</div>` : '')
   + (x.big ? `<p class="big">${x.say && canSay() ? sayBtn(x.say) : ''}<span>${esc(x.big)}</span></p>` : '')
   + (x.phrase ? `<p class="phrase">${esc(x.phrase).replace('___', '<span aria-label="espacio">______</span>')}</p>` : '');
@@ -208,9 +215,10 @@ const miss = (x, html) => {
   if (!R.slip) { count(x); R.slip = true; save(); }
   ding(false);
   const f = $('.foot'); f.className = 'foot no';
-  f.firstChild.innerHTML = `<h3>Casi. Corrígelo aquí mismo</h3><p role="status">${html}</p><div class="two"><button class="btn sec" id="show">Ver respuesta</button><button class="btn" id="chk">Revisar</button></div>`;
+  f.firstChild.innerHTML = `<div class="dice"><div><h3>Casi. Corrígelo aquí mismo</h3><p role="status">${html}</p></div>${D.cara('piensa')}</div><div class="two"><button class="btn sec" id="show">Ver respuesta</button><button class="btn" id="chk">Revisar</button></div>`;
   $('#chk').onclick = R.check; upd();
   $('#show').onclick = () => { R.reveal?.(); settle(false, x); };
+  $$('.line .bad,.opts .opt.no,#ans').forEach(A.sacude);
   $('.line .bad,.opt.no:last-of-type,#ans')?.scrollIntoView({ block: 'nearest' });
 };
 // Qué palabras ya están en orden (subsecuencia común más larga)
@@ -228,13 +236,14 @@ const settle = (ok, x, note = '') => {
   f.className = 'foot ' + (ok ? 'ok' : 'no');
   f.setAttribute('role', 'status');
   const show = x.k === 'type' || (x.k === 'build' && !x.parts) || x.k === 'speak' || !ok;
-  f.firstChild.innerHTML = `<h3>${ok && R.slip ? 'Ahora sí' : ok ? take(['¡Eso!', 'Muy bien', 'Correcto', 'Así es'], 1)[0] : 'La respuesta es:'}</h3>${show && x.a ? (x.parts ? `<ol>${x.parts.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p><b>${esc(x.a)}</b></p>`) : ''}${note ? `<p>${esc(note)}</p>` : ''}${x.why ? `<p>${esc(x.why)}</p>` : ''}<button class="btn" id="go">Continuar</button>`;
+  f.firstChild.innerHTML = `<div class="dice"><div><h3>${ok && R.slip ? 'Ahora sí' : ok ? take(['¡Eso!', 'Muy bien', 'Correcto', 'Así es'], 1)[0] : 'La respuesta es:'}</h3>${show && x.a ? (x.parts ? `<ol>${x.parts.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p><b>${esc(x.a)}</b></p>`) : ''}${note ? `<p>${esc(note)}</p>` : ''}${x.why ? `<p>${esc(x.why)}</p>` : ''}</div>${D.cara(!ok ? 'triste' : R.combo > 0 && R.combo % 5 === 0 ? 'wow' : 'ok')}</div><button class="btn" id="go">Continuar</button>`;
+  if (ok) { $$('.opt.ok').forEach(e => A.brinca(e)); $$('.line .good').forEach((e, i) => A.brinca(e, i * 40)); A.go($('.prod .ilus'), [{ transform: 'none' }, { transform: 'translateY(-18px) scale(1.12) rotate(6deg)' }, { transform: 'none' }], { duration: 520 }); } else $$('.opts .opt.no,#ans').forEach(A.sacude);
   $('#go').onclick = () => { R.i++; next(); };
   $('#go').focus({ preventScroll: true });
   if (x.k !== 'speak') { const t = x.after || (x.k !== 'pick' ? x.a : ''); if (t && !x.audio && !x.parts) say(t, 0, x.lang); }
 };
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = A.calm;
 const optsHtml = (x) => `<div class="opts">${x.o.map(o => `<button class="opt" aria-pressed="false">${esc(o)}</button>`).join('')}</div>`;
 const choose = (x) => {
   let sel = null; const B = $$('.opts .opt');
@@ -250,12 +259,13 @@ const choose = (x) => {
 const views = {
   // Antes de empezar: qué vas a aprender y cuánto tarda
   intro(x) {
-    frame(`<div class="intro"><span class="ic big-ic">${ic[x.i]}</span><p class="mut">${esc(x.unit)}</p><h1>${esc(x.t)}</h1><p>${esc(x.d)}</p>${x.list?.length ? `<ul>${x.list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}<p class="mut">${x.n} ejercicios, unos ${Math.max(2, Math.round(x.n / 3))} minutos.${x.exam ? ' En el examen no hay segundo intento.' : ' Si te equivocas, lo corriges ahí mismo.'}</p></div>`, '<button class="btn" id="go">Empezar</button>');
+    frame(`<div class="intro"><span class="ic big-ic">${ic[x.i]}</span><p class="mut">${esc(x.unit)}</p><h1>${esc(x.t)}</h1><p>${esc(x.d)}</p>${x.list?.length ? `<ul>${x.list.map((l, i) => x.ids ? `<li class="con">${D.prod[x.ids[i]]}<span>${esc(l)}</span></li>` : `<li>${esc(l)}</li>`).join('')}</ul>` : ''}<p class="mut">${x.n} ejercicios, unos ${Math.max(2, Math.round(x.n / 3))} minutos.${x.exam ? ' En el examen no hay segundo intento.' : ' Si te equivocas, lo corriges ahí mismo.'}</p></div>`, '<button class="btn" id="go">Empezar</button>');
+    A.escalon($$('.intro>*,.intro li'), 36);
     $('#go').onclick = () => { R.i++; R.cards = (R.cards || 0) + 1; next(); };
   },
   clas(x) {
     const d = x.c.o.slice(0, x.n).map(o => o[0]), prev = x.i ? d[x.i - 1] : '', part = [d[0], d[1]?.slice(2), d[2]?.slice(5)];
-    frame(`<h2>${esc(x.h)}</h2><div class="prod"><h3>${esc(x.c.n)}</h3><p>${esc(x.c.d)}</p></div>
+    frame(`<h2>${esc(x.h)}</h2><div class="prod">${D.prod[x.c.id]}<h3>${esc(x.c.n)}</h3><p>${esc(x.c.d)}</p></div>
       <div class="codigo" role="img" aria-label="Código hasta ahora: ${prev || 'vacío'}">${part.slice(0, x.n).map((p, j) => `<span class="${j < x.i ? 'on' : j === x.i ? 'hoy' : ''}"><b>${j < x.i ? p : '__'}</b><small>${['Capítulo', 'Partida', 'Subpartida'][j]}</small></span>`).join('')}</div>` + optsHtml(x), '<button class="btn" id="chk" disabled>Revisar</button>');
     choose(x);
   },
@@ -297,13 +307,16 @@ const views = {
     a.focus({ preventScroll: true });
   },
   build(x) {
-    frame(ask(x) + `<div class="line" role="group" aria-label="Tu frase"></div><div class="bank">${x.t.map((t, i) => `<span class="slot"><button class="tile k${i % 5}" data-i="${i}">${esc(t)}</button></span>`).join('')}</div>${S.xp < 60 ? '<p class="mut tip">Toca o arrastra cada pieza a su lugar.</p>' : ''}`, '<button class="btn" id="chk" disabled>Revisar</button>');
+    frame(ask(x) + `<div class="line" role="group" aria-label="Tu frase"></div><div class="herr"><button class="undo" id="undo" disabled>${ic.deshacer}Deshacer</button></div><div class="bank">${x.t.map((t, i) => `<span class="slot"><button class="tile k${i % 5}" data-i="${i}">${esc(t)}</button></span>`).join('')}</div>${S.xp < 60 ? '<p class="mut tip">Toca o arrastra cada pieza a su lugar.</p>' : ''}`, '<button class="btn" id="chk" disabled>Revisar</button>');
     if (x.parts) $('.body>div').classList.add('pasos');
     if (x.t.length > 11) $('.body>div').classList.add('largo');
     const line = $('.line'), slots = $$('.slot'), tiles = $$('.tile'), ans = x.parts || x.a.split(' ');
     slots.forEach(s => { s.style.width = s.offsetWidth + 'px'; s.style.height = s.offsetHeight + 'px'; });
     const inLine = () => $$('.tile', line);
-    const flip = (fn) => { const E = tiles.filter(t => !t.classList.contains('lift')), a = E.map(t => t.getBoundingClientRect()); fn(); if (calm.matches) return; E.forEach((t, i) => { const b = t.getBoundingClientRect(), dx = a[i].left - b.left, dy = a[i].top - b.top; if (dx || dy) t.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); }); };
+    const flip = (fn) => { const E = tiles.filter(t => !t.classList.contains('lift')), a = E.map(t => t.getBoundingClientRect()); fn(); if (calm.matches) return; E.forEach((t, i) => { const b = t.getBoundingClientRect(), dx = a[i].left - b.left, dy = a[i].top - b.top; if (dx || dy) t.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 320, easing: A.REBOTE }); }); };
+    // Deshacer: guarda cómo estaba el renglón antes de cada cambio y regresa las piezas por el mismo camino
+    const pasado = [], foto = () => { pasado.push(inLine()); $('#undo').disabled = false; };
+    $('#undo').onclick = () => { if (R.lock || g || !pasado.length) return; const antes = pasado.pop(); flip(() => { tiles.forEach(t => { if (!antes.includes(t)) home(t); }); antes.forEach(t => line.append(t)); }); $('#undo').disabled = !pasado.length; A.go($('#undo svg'), [{ transform: 'none' }, { transform: 'rotate(-360deg)' }], { duration: 480 }); clean(); };
     const clean = () => { tiles.forEach(t => t.classList.remove('bad')); upd(); };
     const home = t => slots[t.dataset.i].append(t);
     arm(() => line.querySelector('.tile'), () => {
@@ -317,20 +330,21 @@ const views = {
     // Arrastre: la original se queda quieta (invisible), "ghost" sigue al dedo y "hole" aparta el lugar.
     let g = null, dragged = false;
     const drop = (keep) => {
-      const { t, ghost, hole } = g, from = ghost.getBoundingClientRect(); g = null; dragged = true; setTimeout(() => { dragged = false; }, 60);
+      const { t, ghost, hole } = g, g0 = g.rot || 0, from = ghost.getBoundingClientRect(); g = null; dragged = true; setTimeout(() => { dragged = false; }, 60);
+      if (keep) foto();
       flip(() => { if (keep) hole.isConnected ? line.insertBefore(t, hole) : home(t); hole.remove(); });
       ghost.remove(); t.classList.remove('lift');
       const to = t.getBoundingClientRect();
-      if (!calm.matches) t.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px) rotate(-3deg)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (!calm.matches) t.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px) rotate(${g0}deg) scale(1.06)` }, { transform: 'none' }], { duration: 380, easing: A.REBOTE });
       clean();
     };
     // El toque se atiende al levantar el dedo; click queda para teclado y lectores de pantalla.
     let tapped = 0;
-    const tap = t => { if (R.lock) return; flip(() => t.parentNode === line ? home(t) : line.append(t)); clean(); enSay(t.textContent); };
+    const tap = t => { if (R.lock) return; foto(); flip(() => t.parentNode === line ? home(t) : line.append(t)); clean(); enSay(t.textContent); };
     tiles.forEach(t => {
       t.onpointerdown = e => { if (R.lock || e.button || g) return; const b = t.getBoundingClientRect(); g = { t, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - b.left, dy: e.clientY - b.top, w: b.width, h: b.height }; };
       t.onclick = () => { if (!dragged && !tapped) tap(t); };
-      t.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || R.lock || t.parentNode !== line) return; e.preventDefault(); const p = inLine(), i = p.indexOf(t), o = p[i + d]; if (!o) return; flip(() => line.insertBefore(d < 0 ? t : o, d < 0 ? o : t)); t.focus(); clean(); };
+      t.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || R.lock || t.parentNode !== line) return; e.preventDefault(); const p = inLine(), i = p.indexOf(t), o = p[i + d]; if (!o) return; foto(); flip(() => line.insertBefore(d < 0 ? t : o, d < 0 ? o : t)); t.focus(); clean(); };
     });
     stage.onpointermove = e => {
       if (!g || e.pointerId !== g.id) return;
@@ -341,7 +355,8 @@ const views = {
         if (g.t.parentNode === line) line.insertBefore(g.hole, g.t);
         g.t.classList.add('lift'); g.t.classList.remove('bad');
       }
-      g.ghost.style.transform = `translate(${e.clientX - g.dx}px,${e.clientY - g.dy}px) rotate(-3deg) scale(1.06)`;
+      g.rot = (g.rot || 0) * .8 + Math.max(-14, Math.min(14, (e.clientX - (g.lx ?? e.clientX)) * 1.4)) * .2; g.lx = e.clientX;
+      g.ghost.style.transform = `translate(${e.clientX - g.dx}px,${e.clientY - g.dy}px) rotate(${g.rot.toFixed(1)}deg) scale(1.06)`;
       const L = line.getBoundingClientRect(), px = e.clientX - L.left, py = e.clientY - L.top;
       if (py < -32 || py > L.height + 24) { if (g.hole.isConnected) flip(() => g.hole.remove()); return; }
       const b = inLine().filter(t => t !== g.t).find(t => x.parts ? py < t.offsetTop + t.offsetHeight / 2 : py < t.offsetTop || (py <= t.offsetTop + t.offsetHeight + 4 && px < t.offsetLeft + t.offsetWidth / 2)) || null;
@@ -409,8 +424,11 @@ const finish = () => {
   $('.body>div').className = 'fin';
   $('.fin').innerHTML = `${bot(pass ? (pct === 100 ? 'wow' : 'feliz') : 'triste')}<h2>${esc(pass ? R.title : 'Te faltó poquito')}</h2>
     <p>${pass ? (R.text || (S.streak > was ? `Racha de ${S.streak} ${S.streak === 1 ? 'día' : 'días'}. Mañana seguimos.` : goal ? 'Cumpliste tu meta de hoy.' : 'Listo, una lección más.')) : 'Necesitas 80% para pasar. Repasa y vuelve a intentarlo.'}</p>
-    <div class="nums"><div><b>+${R.good || !R.sprint ? xp : 0}</b><span>puntos</span></div><div><b>${R.sprint ? R.good : pct + '%'}</b><span>${R.sprint ? 'aciertos' : 'a la primera'}</span></div><div><b>${S.streak}</b><span>${S.streak === 1 ? 'día' : 'días'} de racha</span></div></div>`;
+    ${R.exam && pass ? '<span class="sello">Aprobado</span>' : ''}<div class="nums"><div><b>+${R.good || !R.sprint ? xp : 0}</b><span>puntos</span></div><div><b>${R.sprint ? R.good : pct + '%'}</b><span>${R.sprint ? 'aciertos' : 'a la primera'}</span></div><div><b>${S.streak}</b><span>${S.streak === 1 ? 'día' : 'días'} de racha</span></div></div>`;
   $('#go').onclick = quit; $('#go').focus({ preventScroll: true });
+  const B = $$('.fin .nums b'); A.cuenta(B[0], 0, R.good || !R.sprint ? xp : 0, '', '+'); A.cuenta(B[1], 0, R.sprint ? R.good : pct, R.sprint ? '' : '%'); A.escalon($$('.fin>h2,.fin>p,.fin>.nums'), 80);
+  A.go($('.fin .bot'), [{ transform: 'translateY(-120px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1.06,.92)', opacity: 1, offset: .6 }, { transform: 'none' }], { duration: 620 });
+  if (pass) A.lluvia(stage, pct === 100 || R.exam ? 44 : 24);
 };
 
 /* ---------- avance ---------- */
@@ -418,21 +436,22 @@ const lid = (ui, n) => CURSO[ui].id + '-' + n;
 const open = (ui) => ui === 0 || ui <= S.skips[S.curso] || !!S.done[lid(ui - 1, 6)];
 const can = (ui, n) => open(ui) && (n === 0 || !!S.done[lid(ui, n - 1)] || !!S.done[lid(ui, n)]);
 const here = () => { for (let u = Math.min(S.skips[S.curso], CURSO.length - 1); u < CURSO.length; u++) for (let n = 0; n < 7; n++) if (!S.done[lid(u, n)]) return [u, n]; for (let u = 0; u < CURSO.length; u++) for (let n = 0; n < 7; n++) if (!S.done[lid(u, n)]) return [u, n]; return null; };
-const intro = (ui, n, q) => { const u = CURSO[ui], [i, t, d] = STOPS[n]; return { k: 'intro', i, unit: `${u.title}, ${u.place}`, t, n: q.filter(x => x.k !== 'card').length, exam: n === 6, d: n < 3 ? 'Vas a conocer y practicar:' : n === 6 ? `Comprueba que ya puedes: ${u.goal[0].toLowerCase() + u.goal.slice(1)}` : n === 5 && mx() ? 'Te doy un producto y tú encuentras su código, paso a paso. Lee bien la descripción.' : n === 5 ? 'Un cliente te escribe y tú eliges la mejor respuesta.' : n === 4 ? 'Situaciones que te van a pasar en el trabajo. Piensa antes de contestar.' : mx() ? 'Completa frases y pon procesos en orden.' : 'Completa, arma y escribe frases.', list: n < 3 ? WORDS.filter(w => w.ui === ui).slice(n * 4, n * 4 + 4).map(w => mx() ? w.en : `${w.en}: ${w.es}`) : n === 5 && mx() ? u.clas.map(c => CLAS[c].n) : [] }; };
-const play = (ui, n) => { const q = lesson(ui, n); q.unshift(intro(ui, n, q)); return start({ q, exam: n === 6, xp: n === 6 ? 25 : 10, title: n === 6 ? `${CURSO[ui].place}: examen aprobado` : 'Lección completa', win: p => { S.done[lid(ui, n)] = Math.max(1, p, S.done[lid(ui, n)] || 0); if (n === 6) abierta = null; } }); };
+let nueva = 0; // acaba de abrirse una lección
+const intro = (ui, n, q) => { const u = CURSO[ui], [i, t, d] = STOPS[n]; return { k: 'intro', i, ids: n === 5 && mx() ? u.clas : null, unit: `${u.title}, ${u.place}`, t, n: q.filter(x => x.k !== 'card').length, exam: n === 6, d: n < 3 ? 'Vas a conocer y practicar:' : n === 6 ? `Comprueba que ya puedes: ${u.goal[0].toLowerCase() + u.goal.slice(1)}` : n === 5 && mx() ? 'Te doy un producto y tú encuentras su código, paso a paso. Lee bien la descripción.' : n === 5 ? 'Un cliente te escribe y tú eliges la mejor respuesta.' : n === 4 ? 'Situaciones que te van a pasar en el trabajo. Piensa antes de contestar.' : mx() ? 'Completa frases y pon procesos en orden.' : 'Completa, arma y escribe frases.', list: n < 3 ? WORDS.filter(w => w.ui === ui).slice(n * 4, n * 4 + 4).map(w => mx() ? w.en : `${w.en}: ${w.es}`) : n === 5 && mx() ? u.clas.map(c => CLAS[c].n) : [] }; };
+const play = (ui, n) => { const q = lesson(ui, n); q.unshift(intro(ui, n, q)); return start({ q, exam: n === 6, xp: n === 6 ? 25 : 10, title: n === 6 ? `${CURSO[ui].place}: examen aprobado` : 'Lección completa', win: p => { S.done[lid(ui, n)] = Math.max(1, p, S.done[lid(ui, n)] || 0); if (n === 6) abierta = null; nueva = 1; } }); };
 const jump = (ui) => start({ q: exam([...Array(ui).keys()], 15), exam: true, xp: 25, title: `Saltaste a ${CURSO[ui].title}`, text: 'Lo anterior sigue abierto por si quieres repasarlo.', win: () => { S.skips[S.curso] = Math.max(S.skips[S.curso], ui); } });
 
 /* ---------- hojas ---------- */
 let opener;
-const sheet = (html) => { opener = document.activeElement; const s = $('#sheet'); s.innerHTML = `<div role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; s.hidden = false; s.onclick = e => { if (e.target === s) closeSheet(); }; $$('[data-say]', s).forEach(b => b.onclick = () => say(b.dataset.say, 0, b.dataset.lang || undefined)); s.firstChild.focus(); };
-const closeSheet = () => { $('#sheet').hidden = true; window.speechSynthesis?.cancel(); opener?.isConnected && opener.focus(); };
+const sheet = (html) => { opener = document.activeElement; const s = $('#sheet'); s.innerHTML = `<div role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; s.hidden = false; s.onclick = e => { if (e.target === s) closeSheet(); };  s.firstChild.focus(); };
+const closeSheet = () => { $('#cu')?.classList.remove('abierto'); $('#sheet').hidden = true; window.speechSynthesis?.cancel(); opener?.isConnected && opener.focus(); };
 const guide = (ui) => { const u = CURSO[ui]; sheet(mx() ? `<div><p class="mut">Apuntes</p><h2>${esc(u.title)}</h2></div>` + u.guide.map(g => `<section><h3>${esc(g[0])}</h3><p>${esc(g[1])}</p></section>`).join('') + '<button class="btn" id="ok">Listo</button>' : `<div><p class="mut">Apuntes. Primero léelo en inglés.</p><h2>${esc(u.en)}</h2></div>` + u.guide.map(g => `<section><h3>${esc(g[0])}</h3><p>${esc(g[1])}</p><div class="hear">${sayBtn(g[1])}<details><summary>Ver en español</summary><p>${esc(g[2])}</p></details></div></section>`).join('') + '<button class="btn" id="ok">Listo</button>'); $('#ok').onclick = closeSheet; };
 const PARTES = [['ruta', 'Ruta', 'Tus lecciones en orden. Cada unidad tiene siete y termina con un examen.'], ['repaso', 'Repaso', 'Lo que ya viste regresa antes de que se te olvide.'], ['casos', 'Casos', 'Práctica libre: clasifica productos y calcula lo que se paga.'], ['palabras', 'Consulta', 'Los conceptos del curso con buscador. En México, también el mapa de la tarifa.'], ['yo', 'Avance', 'Tu racha, tus exámenes, ajustes y respaldo.']];
 const partes = () => `<ul class="partes">${PARTES.map(p => `<li><span class="ic">${ic[p[0]]}</span><div><b>${p[1]}</b><p>${p[2]}</p></div></li>`).join('')}</ul>`;
 const ayuda = () => { sheet(`<div><h2>Cómo se usa Cruce</h2><p>Haz una lección al día. Con eso avanzas y mantienes tu racha.</p></div>${partes()}<section><h3>Si te equivocas</h3><p>Lo corriges ahí mismo y no pierdes nada. Ese tema regresa en Repaso. Solo el examen es de un intento por pregunta, y lo puedes repetir.</p></section><section><h3>Si ya sabes un tema</h3><p>Toca "Saltar aquí" en una unidad más adelante y haz su examen de entrada.</p></section><button class="btn" id="ok">Entendido</button>`); $('#ok').onclick = closeSheet; };
 const hechas = (c) => { const L = CURSOS[c].units; return [L.reduce((n, u) => n + [0, 1, 2, 3, 4, 5, 6].filter(i => S.done[u.id + '-' + i]).length, 0), L.length * 7]; };
 const cursoCard = (c, on) => { const [a, b] = hechas(c); return `<button class="curso ${on ? 'on' : ''}" data-c="${c}" aria-pressed="${!!on}">${flag[c]}<span><b>${CURSOS[c].n}</b><strong>${CURSOS[c].sub}</strong><small>${CURSOS[c].d}</small>${a ? `<em>${a} de ${b} lecciones</em>` : ''}</span></button>`; };
-const elegir = () => { sheet(`<div><h2>Elige tu curso</h2><p>Puedes cambiar cuando quieras. Tu avance en cada uno se guarda aparte.</p></div><div class="opts">${['mx', 'us'].map(c => cursoCard(c, S.curso === c)).join('')}</div>`); $$('#sheet .curso').forEach(b => b.onclick = () => { usar(b.dataset.c); abierta = null; save(); closeSheet(); tab = 'ruta'; render(true); }); };
+const elegir = () => { $('#cu').classList.add('abierto'); sheet(`<div><h2>Elige tu curso</h2><p>Puedes cambiar cuando quieras. Tu avance en cada uno se guarda aparte.</p></div><div class="opts">${['mx', 'us'].map(c => cursoCard(c, S.curso === c)).join('')}</div>`); $$('#sheet .curso').forEach(b => b.onclick = () => { usar(b.dataset.c); abierta = null; save(); closeSheet(); tab = 'ruta'; render(true); }); };
 
 /* ---------- bienvenida ---------- */
 const bienvenida = () => {
@@ -443,13 +462,14 @@ const bienvenida = () => {
     () => [`<h1>Así está organizada</h1>${partes()}`, 'Siguiente'],
     () => [`<h1>¿Cuánto quieres practicar al día?</h1><p>Una lección da de 10 a 15 puntos y dura unos cinco minutos.</p><div class="opts">${[[15, 'Tranquilo', '1 lección al día'], [30, 'Constante', '2 lecciones al día'], [50, 'Intenso', '4 lecciones al día']].map(([v, t, d]) => `<button class="opt meta" data-g="${v}" aria-pressed="${g === v}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`, 'Empezar']
   ];
-  const pinta = () => {
+  const pinta = (dir = 0) => {
     const [h, b] = pag[p]();
-    stage.innerHTML = `<div class="bar">${p ? `<button id="atras" aria-label="Atrás">${ic.abajo}</button>` : '<i></i>'}<div class="puntos" role="img" aria-label="Paso ${p + 1} de ${pag.length}">${pag.map((_, i) => `<i class="${i <= p ? 'on' : ''}"></i>`).join('')}</div><i></i></div><div class="body"><div class="hola">${h}</div></div><div class="foot"><div><button class="btn" id="sig">${b}</button></div></div>`;
-    if ($('#atras')) $('#atras').onclick = () => { p--; pinta(); };
+    stage.innerHTML = `<div class="bar">${p ? `<button id="atras" aria-label="Atrás">${ic.volver}</button>` : '<i></i>'}<div class="puntos" role="img" aria-label="Paso ${p + 1} de ${pag.length}">${pag.map((_, i) => `<i class="${i <= p ? 'on' : ''}"></i>`).join('')}</div><i></i></div><div class="body"><div class="hola">${h}</div></div><div class="foot"><div><button class="btn" id="sig">${b}</button></div></div>`;
+    if ($('#atras')) $('#atras').onclick = () => { p--; pinta(-1); };
+    if (dir) A.desliza($('.hola'), dir, 72); A.escalon($$('.hola .opts>*,.hola .partes li'), 56);
     $$('.curso', stage).forEach(x => x.onclick = () => { c = x.dataset.c; $$('.curso', stage).forEach(y => { y.classList.toggle('on', y === x); y.setAttribute('aria-pressed', y === x); }); });
     $$('.meta', stage).forEach(x => x.onclick = () => { g = +x.dataset.g; $$('.meta', stage).forEach(y => y.setAttribute('aria-pressed', y === x)); });
-    $('#sig').onclick = () => { if (++p < pag.length) return pinta(); S.intro = 1; S.goal = g; usar(c); save(); abierta = null; quit(); window.scrollTo(0, 0); };
+    $('#sig').onclick = () => { if (++p < pag.length) return pinta(1); S.intro = 1; S.goal = g; usar(c); save(); abierta = null; quit(); window.scrollTo(0, 0); };
   };
   stage.hidden = false; stageY = 0; document.body.dataset.modo = 'leccion'; $('#view').hidden = $('#top').hidden = $('#tabs').hidden = true; pinta();
 };
@@ -472,14 +492,14 @@ const screens = {
         <button class="btn oro" id="cont">${h ? `${S.done[lid(0, 0)] ? 'Continuar' : 'Empezar'}: ${STOPS[h[1]][1]}` : 'Ir a Repaso'}</button></div>${D.muelle}</section>
       <div class="wrap hoja"><section class="hoy"><div><b>${t >= S.goal ? 'Meta de hoy cumplida' : 'Tu meta de hoy'}</b><span>${t} de ${S.goal} puntos</span></div><div class="meter"><i style="width:${Math.min(100, 100 * t / S.goal)}%"></i></div>
         <div class="sem" role="img" aria-label="Días practicados esta semana: ${wk.filter(w => w.on).length}">${wk.map(w => `<i class="${w.on ? 'on' : ''} ${w.k === key() ? 'hoy' : ''}">${w.on ? ic.ok : w.l}</i>`).join('')}</div></section>
-      <section class="reto card ${reto ? '' : 'alto'}"><div><h3>Reto del día</h3><p>${reto ? `Clasifica: ${esc(low(reto.n))}` : esc(r[0])}</p></div>${did ? '<b class="listo">Hecho. Mañana hay otro.</b>' : `<button class="btn sec" id="reto">${mx() ? 'Clasificar' : 'Traducir'}</button>`}</section>
+      <section class="reto card ${reto ? 'conilus' : 'alto'}">${reto ? D.prod[Object.keys(CLAS).find(k => CLAS[k] === reto)] : ''}<div><h3>Reto del día</h3><p>${reto ? `Clasifica: ${esc(low(reto.n))}` : esc(r[0])}</p></div>${did ? '<b class="listo">Hecho. Mañana hay otro.</b>' : `<button class="btn sec" id="reto">${mx() ? 'Clasificar' : 'Traducir'}</button>`}</section>
       <h2>Tu ruta</h2><div class="ruta">`
       + CURSO.map((u, ui) => {
         const ok = open(ui), dn = STOPS.filter((_, i) => S.done[lid(ui, i)]).length;
-        return `<details class="uni ${ok ? '' : 'locked'} ${dn === 7 ? 'fin7' : ''} c${ui % 4}" data-u="${ui}" ${abierta === ui ? 'open' : ''}><summary><span class="num">${dn === 7 ? ic.ok : ui + 1}</span><span><b>${esc(u.title)}</b><small>${esc(u.place)}, nivel ${esc(u.level.toLowerCase ? (mx() ? u.level.toLowerCase() : u.level) : u.level)}. ${dn} de 7</small></span>${ok ? ic.abajo : ic.candado}</summary>
+        return `<details class="uni ${abierta === ui ? 'abre' : ''} ${ok ? '' : 'locked'} ${dn === 7 ? 'fin7' : ''} c${ui % 4}" data-u="${ui}" ${abierta === ui ? 'open' : ''}><summary><span class="num">${dn === 7 ? ic.ok : ui + 1}</span><span><b>${esc(u.title)}</b><small>${esc(u.place)}, nivel ${esc(u.level.toLowerCase ? (mx() ? u.level.toLowerCase() : u.level) : u.level)}. ${dn} de 7</small></span>${ok ? ic.abajo : ic.candado}</summary>
         <div class="den"><p>${esc(u.goal)}</p><div class="two">${ok ? `<button class="btn sec chico" data-guide="${ui}">Leer apuntes</button>` : `<button class="btn sec chico" data-jump="${ui}">Saltar aquí</button>`}</div>
         <div class="lecs">${STOPS.map(([k, name, sub], i) => { const done = S.done[lid(ui, i)], c = can(ui, i), now = h && h[0] === ui && h[1] === i;
-          return `<button class="lec ${done ? 'done' : c ? '' : 'off'} ${now ? 'now' : ''}" data-play="${ui},${i}" ${c ? '' : 'disabled'} aria-label="${name}, ${esc(u.title)}${done ? ', hecha' : c ? '' : ', bloqueada'}"><span class="lat">${ic[k]}</span><span><b>${name}</b><small>${sub}</small></span>${done ? `<em>${done}%</em>` : now ? '<em>Sigue</em>' : c ? '' : ic.candado}</button>`; }).join('')}</div></div></details>`;
+          return `<button class="lec ${done ? 'done' : c ? '' : 'off'} ${now ? 'now' + (nueva ? ' nueva' : '') : ''}" data-play="${ui},${i}" ${c ? '' : 'disabled'} aria-label="${name}, ${esc(u.title)}${done ? ', hecha' : c ? '' : ', bloqueada'}"><span class="lat">${ic[k]}</span><span><b>${name}</b><small>${sub}</small></span>${done ? `<em>${done}%</em>` : now ? '<em>Sigue</em>' : c ? '' : ic.candado}</button>`; }).join('')}</div></div></details>`;
       }).join('') + '</div></div>';
   },
   repaso() {
@@ -504,8 +524,8 @@ const screens = {
   },
   palabras() {
     const mapa = mx() && vista === 'mapa';
-    return `<div class="cap"><h1>Consulta</h1><p>${mx() ? 'Tu diccionario de conceptos y el mapa de las 22 secciones de la tarifa.' : `Las ${WORDS.length} palabras del curso con su significado y audio.`}</p></div><div class="pane">${mx() ? `<div class="seg"><button data-v="conceptos" aria-pressed="${!mapa}">Conceptos</button><button data-v="mapa" aria-pressed="${mapa}">Mapa de la tarifa</button></div>` : ''}
-      ${mapa ? `<p>De lo más natural a lo más elaborado. Busca primero la sección y luego el capítulo.</p><ul class="secc">${SECC.map(x => `<li><b>${x[0]}</b><span>${esc(x[1])}</span><em>${x[2]}</em></li>`).join('')}</ul><small class="mut">Nombres resumidos. El capítulo 77 está reservado.</small>` : `<div class="filters"><input type="search" id="q" placeholder="Buscar" aria-label="Buscar"><select id="fu" aria-label="Unidad"><option value="">Unidades</option>${CURSO.map((u, i) => `<option value="${i}">${esc(u.title)}</option>`).join('')}</select><select id="fs" aria-label="Estado"><option value="">Estado</option><option value="1">Lo que ya vi</option><option value="2">Lo que me cuesta</option></select></div><ul class="words" id="list"></ul>`}</div>`;
+    return `<div class="cap"><h1>Consulta</h1><p>${mx() ? 'Tu diccionario de conceptos y el mapa de las 22 secciones de la tarifa.' : `Las ${WORDS.length} palabras del curso con su significado y audio.`}</p></div><div class="pane">${mx() ? `<div class="seg ${mapa ? 'der' : ''}"><button data-v="conceptos" aria-pressed="${!mapa}">Conceptos</button><button data-v="mapa" aria-pressed="${mapa}">Mapa de la tarifa</button></div>` : ''}
+      ${mapa ? `<p>De lo más natural a lo más elaborado. Busca primero la sección y luego el capítulo.</p><ul class="secc">${SECC.map(x => `<li><b>${x[0]}</b><span>${esc(x[1])}</span><em>${x[2]}</em></li>`).join('')}</ul><small class="mut">Nombres resumidos. El capítulo 77 está reservado.</small>` : `<div class="filters"><input type="search" id="q" placeholder="Buscar" aria-label="Buscar"><select id="fu" aria-label="Unidad"><option value="">Unidades</option>${CURSO.map((u, i) => `<option value="${i}">${esc(u.title)}</option>`).join('')}</select><select id="fs" aria-label="Estado"><option value="">Estado</option><option value="1">Lo que ya vi</option><option value="2">Lo que me cuesta</option></select><select id="fo" class="todo" aria-label="Orden"><option value="u">Ordenar: por unidad</option><option value="a">Ordenar: de la A a la Z</option><option value="z">Ordenar: de la Z a la A</option><option value="d">Ordenar: lo que menos domino</option></select></div><ul class="words" id="list"></ul>`}</div>`;
   },
   yo() {
     const W = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return [d, S.days[key(d)] || 0]; }), max = Math.max(S.goal, ...W.map(w => w[1]));
@@ -514,7 +534,7 @@ const screens = {
       <p>Tu mejor racha: ${S.best} ${S.best === 1 ? 'día' : 'días'}. Comodines: ${S.shields}. Cada uno salva un día que faltes; ganas otro cada 7 días seguidos.</p>
       <h2>Esta semana</h2><div class="week">${W.map(([d, v]) => `<div><span>${v || ''}</span><p style="height:${100 * v / max}%"></p><span>${'dlmmjvs'[d.getDay()].toUpperCase()}</span></div>`).join('')}</div>
       <h2>Exámenes aprobados</h2><p>${CURSO.filter((u, i) => S.done[lid(i, 6)]).length} de ${CURSO.length} unidades. Cada examen sube un contenedor a tu barco.</p>
-      <div class="barco"><ul>${CURSO.map((u, i) => `<li class="${S.done[lid(i, 6)] ? 'cont k' + i % 5 : ''}">${esc(u.place.split(',')[0])}</li>`).join('')}</ul><svg viewBox="0 0 400 72" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--casco)" d="M0 0h400l-32 60H36z"/><path fill="#D11A3A" d="M28 46h347l-7 14H36z"/><path fill="var(--mar)" d="M0 56q25-10 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v16H0z"/></svg></div>
+      <div class="barco-mio barcoh"><ul>${CURSO.map((u, i) => `<li class="${S.done[lid(i, 6)] ? 'cont k' + i % 5 : ''}">${esc(u.place.split(',')[0])}</li>`).join('')}</ul><svg viewBox="0 0 400 72" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--casco)" d="M0 0h400l-32 60H36z"/><path fill="#D11A3A" d="M28 46h347l-7 14H36z"/><path fill="var(--mar)" d="M0 56q25-10 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v16H0z"/></svg></div>
       <div class="card"><h2>Ajustes</h2>
         <div class="set"><label for="goal">Meta diaria</label><select id="goal">${[[15, 'Leve, 15'], [30, 'Normal, 30'], [50, 'Fuerte, 50'], [80, 'Con todo, 80']].map(([v, n]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="set"><label for="modo">Tema</label><select id="modo">${[['auto', 'Como el teléfono'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([v, n]) => `<option value="${v}" ${S.modo === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -568,7 +588,8 @@ const wire = {
     const h = here();
     $('#cont').onclick = () => h ? play(...h) : (tab = 'repaso', render());
     if ($('#reto')) $('#reto').onclick = () => { if (mx()) { const id = Object.keys(CLAS).find(k => $('.reto p').textContent === `Clasifica: ${low(CLAS[k].n)}`); return start({ q: M.clas(id, 3), xp: 15, title: 'Reto del día resuelto', win: () => { S.reto = key() + S.curso; } }); } const p = $('.reto p').textContent, r = RETOS.find(x => x[0] === p); start({ q: [mk.order(r[0], r[1])], xp: 15, title: 'Reto del día resuelto', win: () => { S.reto = key() + S.curso; } }); };
-    $$('.uni').forEach(d => $('summary', d).onclick = e => { e.preventDefault(); const o = !d.open; $$('.uni[open]').forEach(x => { x.open = false; }); d.open = o; abierta = o ? +d.dataset.u : -1; if (o) d.scrollIntoView({ block: 'nearest' }); });
+    nueva = 0;
+    $$('.uni').forEach(d => $('summary', d).onclick = e => { e.preventDefault(); const o = !d.classList.contains('abre'); $$('.uni.abre').forEach(x => { if (x !== d) A.pliega(x, false); }); A.pliega(d, o); abierta = o ? +d.dataset.u : -1; });
     $$('[data-play]').forEach(b => b.onclick = () => play(...b.dataset.play.split(',').map(Number)));
     $$('[data-guide]').forEach(b => b.onclick = () => guide(+b.dataset.guide));
     $$('[data-jump]').forEach(b => b.onclick = () => { const ui = +b.dataset.jump; sheet(`<h2>¿Ya te sabes lo anterior?</h2><p>Haz un examen de 15 preguntas sobre todo lo que va antes de "${esc(CURSO[ui].title)}". Con 80% te abro el paso.</p><button class="btn" id="jy">Hacer el examen</button><button class="link" id="jn">Mejor voy en orden</button>`); $('#jy').onclick = () => { closeSheet(); jump(ui); }; $('#jn').onclick = closeSheet; });
@@ -589,15 +610,20 @@ const wire = {
   },
   casos() { if (mx()) { $('#cl').onclick = clasificar; $('#imp').onclick = importar; } else $('#caso').onclick = newCase; },
   palabras() {
-    $$('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; render(); });
+    $$('[data-v]').forEach(b => b.onclick = () => { if (vista === b.dataset.v) return; const d = b.dataset.v === 'mapa' ? 1 : -1; vista = b.dataset.v; render(); const g = $('.seg'); if (!A.calm.matches) { g.classList.toggle('der', d < 0); void g.offsetWidth; g.classList.toggle('der', d > 0); } $$('.pane>:not(.seg)').forEach(e => A.desliza(e, d)); });
     if (!$('#q')) return;
+    const filas = new Map(), fila = w => { if (!filas.has(w.id)) { const t = document.createElement('template'); t.innerHTML = `<li>${mx() ? sayBtn(w.x, 0, 'en') : sayBtn(w.en)}<div><b>${esc(w.en)}</b><p>${esc(mx() ? cap(w.es) + '. ' + w.def : w.es)}</p><small class="mut">${esc(mx() ? 'En inglés: ' + w.x : w.s)}</small></div><span class="lv" role="img" aria-label="Dominio ${S.words[w.id]?.b || 0} de 5">${[1, 2, 3, 4, 5].map(n => `<i class="${(S.words[w.id]?.b || 0) >= n ? 'on' : ''}"></i>`).join('')}</span></li>`; filas.set(w.id, t.content.firstChild); } return filas.get(w.id); };
     const draw = () => {
       const f = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), q = f($('#q').value.trim()), u = $('#fu').value, s = $('#fs').value;
       const L = WORDS.filter(w => (!q || f(w.en + ' ' + w.es).includes(q)) && (u === '' || w.ui === +u) && (!s || (s === '1' ? S.words[w.id] : S.miss.includes(w.id))));
-      $('#list').innerHTML = L.map(w => `<li>${mx() ? sayBtn(w.x, 0, 'en') : sayBtn(w.en)}<div><b>${esc(w.en)}</b><p>${esc(mx() ? cap(w.es) + '. ' + w.def : w.es)}</p><small class="mut">${esc(mx() ? 'En inglés: ' + w.x : w.s)}</small></div><span class="lv" role="img" aria-label="Dominio ${S.words[w.id]?.b || 0} de 5">${[1, 2, 3, 4, 5].map(n => `<i class="${(S.words[w.id]?.b || 0) >= n ? 'on' : ''}"></i>`).join('')}</span></li>`).join('') || '<li style="display:block">No hay palabras con ese filtro.</li>';
+      const o = $('#fo').value, lv = w => S.words[w.id]?.b ?? -1;
+      if (o === 'a' || o === 'z') L.sort((x, y) => x.en.localeCompare(y.en, 'es') * (o === 'a' ? 1 : -1)); if (o === 'd') L.sort((x, y) => lv(x) - lv(y));
+      const list = $('#list'), alto = innerHeight, ve = r => r.bottom > -80 && r.top < alto + 80, antes = new Map([...list.children].map(e => [e, e.getBoundingClientRect()]));
+      list.replaceChildren(...L.map(fila)); if (!L.length) list.innerHTML = '<li style="display:block">No hay nada con ese filtro.</li>';
+      if (!antes.size) return;
+      let n = 0; [...list.children].forEach(e => { const b = e.getBoundingClientRect(), a = antes.get(e); if (!ve(b)) return; const dy = a ? Math.max(-alto, Math.min(alto, a.top - b.top)) : 0; if (dy) A.go(e, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 460, delay: n++ * 14, fill: 'backwards' }); else if (!a) A.go(e, [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 260 }); });
     };
-    $('#q').oninput = $('#fu').onchange = $('#fs').onchange = draw; draw();
-    $('#list').onclick = e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say, 0, b.dataset.lang || undefined); };
+    $('#q').oninput = $('#fu').onchange = $('#fs').onchange = $('#fo').onchange = draw; draw();
   },
   yo() {
     $('#ay').onclick = ayuda; $('#ot').onclick = bienvenida;
@@ -611,7 +637,19 @@ const wire = {
     $('#load').onclick = () => { try { const n = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); if (typeof n.xp !== 'number' || typeof n.words !== 'object' || typeof n.done !== 'object') throw 0; const todas = new Set([...wordsOf.mx, ...wordsOf.us].map(w => w.id)); n.words = Object.fromEntries(Object.entries(n.words).filter(([i]) => todas.has(i))); load({ ...n, intro: 1 }); save(); render(); $('#msg').textContent = 'Avance recuperado.'; } catch { msg('Ese código no sirve. Revisa que esté completo.'); } };
   }
 };
-const top = () => { $('#top').innerHTML = `<div><button id="cu" aria-label="Cambiar de curso. Ahora: ${CURSOS[S.curso].n}">${flag[S.curso]}<b>${CURSOS[S.curso].c}</b>${ic.abajo}</button><span title="Racha">${ic.fuego}${S.streak}</span><span title="Puntos">${ic.xp}${S.xp}</span><button id="ay0" aria-label="Ayuda">${ic.ayuda}</button></div>`; $('#cu').onclick = elegir; $('#ay0').onclick = ayuda; };
+let visto = null; // lo último que mostró la barra, para contar desde ahí
+const top = () => {
+  $('#top').innerHTML = `<div><button id="cu" aria-label="Cambiar de curso. Ahora: ${CURSOS[S.curso].n}">${flag[S.curso]}<b>${CURSOS[S.curso].c}</b>${ic.abajo}</button><span title="Racha">${ic.fuego}<b></b></span><span title="Puntos">${ic.xp}<b></b></span><button id="ay0" aria-label="Ayuda">${ic.ayuda}</button></div>`;
+  $('#cu').onclick = elegir; $('#ay0').onclick = ayuda;
+  const v = visto || [S.streak, S.xp]; $$('#top span[title]').forEach((e, i) => { const n = [S.streak, S.xp][i]; A.cuenta($('b', e), v[i], n); if (n > v[i]) e.classList.add('sube'); }); visto = [S.streak, S.xp];
+};
+const indica = () => { const b = $('#tabs [aria-current]'), i = $('#tabs .ind'); if (b && i) i.style.transform = `translateX(${b.offsetLeft + b.offsetWidth / 2 - 28}px)`; };
+addEventListener('resize', indica);
+const pestanas = () => {
+  const n = $('#tabs');
+  if (!n.children.length) { n.innerHTML = '<i class="ind"></i>' + TABS.map(([k, t]) => `<button data-t="${k}"><span>${ic[k]}</span>${t}</button>`).join(''); $$('button', n).forEach(b => b.onclick = () => { const a = TABS.findIndex(t => t[0] === tab), z = TABS.findIndex(t => t[0] === b.dataset.t); if (a === z) return window.scrollTo({ top: 0, behavior: A.calm.matches ? 'auto' : 'smooth' }); tab = b.dataset.t; render(true); A.desliza($('#view'), z > a ? 1 : -1); }); }
+  $$('button', n).forEach(b => b.dataset.t === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); indica();
+};
 // Tema y luz del puerto según la hora
 const night = matchMedia('(prefers-color-scheme: dark)');
 const luz = () => { const h = new Date().getHours(), d = document.documentElement.dataset; d.theme = S.modo === 'auto' ? (night.matches ? 'oscuro' : 'claro') : S.modo; d.luz = h >= 5 && h < 8 ? 'amanecer' : h >= 8 && h < 17 ? 'dia' : h >= 17 && h < 20 ? 'tarde' : 'noche'; };
@@ -619,9 +657,9 @@ night.addEventListener('change', luz);
 const render = (jumpTop) => {
   luz(); document.body.dataset.modo = tab;
   checkStreak(); top();
-  $('#tabs').innerHTML = TABS.map(([k, n]) => `<button data-t="${k}" ${tab === k ? 'aria-current="page"' : ''}><span>${ic[k]}</span>${n}</button>`).join('');
-  $$('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(true); });
-  $('#view').innerHTML = screens[tab](); wire[tab]();
+  pestanas();
+  $('#view').innerHTML = screens[tab](); wire[tab](); A.vigila($('#view'));
+  $$('.week p,.hoy .meter i,.tramos .on').forEach((e, i) => A.go(e, [{ transform: e.matches('.week p') ? 'scaleY(0)' : 'scaleX(0)', transformOrigin: 'left bottom' }, { transform: 'none', transformOrigin: 'left bottom' }], { duration: 520, delay: i * 40, fill: 'backwards' }));
   if (jumpTop) window.scrollTo(0, 0);
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && stage.hidden && $('#sheet').hidden && tab === 'ruta') render(); });
