@@ -1,5 +1,5 @@
-/* Dibujos en SVG: íconos, Don Caja (la mascota), el muelle y los productos.
-   Las partes que se mueven llevan clase (brazo-d, parpado, barco…) y se animan en css/anim.css. */
+/* Dibujos en SVG: íconos, Don Caja (la mascota) y los productos.
+   Las partes que se mueven llevan clase (ojo, pupila, cuerpo…) y se animan en css/anim.css. */
 window.D = (() => {
   const i = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const ic = {
@@ -24,6 +24,7 @@ window.D = (() => {
     barco: i('<path d="M3 15h18l-2.500 5h-13zM6 15v-4h12v4M9 11V7h6v4M12 7V4"/>'),
     ayuda: i('<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.800h.01"/>'),
     abajo: '<span class="gal" aria-hidden="true"><i></i><i></i></span>',
+    ir: i('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     volver: i('<path d="m15 6-6 6 6 6"/>'),
     etiqueta: i('<path d="M3 12V4h8l10 10-8 7zM7.500 8.500h.01"/>'),
     pesos: i('<path d="M12 3v18M16.500 7.500C16 6 14.300 5.500 12 5.500c-2.500 0-4.500 1-4.500 3s2 2.800 4.500 3.300 4.800 1.200 4.800 3.500-2.200 3.200-4.800 3.200-4.500-.8-5-2.500"/>'),
@@ -31,59 +32,39 @@ window.D = (() => {
     error: i('<path d="M12 4 2.500 20h19zM12 10v4M12 17h.01"/>')
   };
 
-  // Don Caja: contenedor en tres cuartos, con casco, guantes y botas.
-  // mood: feliz (saluda) | ok (pulgar) | wow (festeja) | piensa | triste
-  const O = '#FF7A3D', OD = '#E2571A', OS = '#B93F0C', OL = '#FFA071', Y = '#FFC51F', YD = '#DB9A00', N = '#0A1B4D', S = '#D94E14';
+  // Don Caja: un contenedor de vidrio suave con ojos grandes. El color y el astro de atrás cambian con la hora (variables en style.css).
+  // Los degradados viven una sola vez en D.defs; así no se repiten ids ni se pierden al ocultar una pantalla.
+  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <radialGradient id="dc-c" cx=".5" cy=".6" r=".72"><stop offset="0" style="stop-color:var(--dc1)"/><stop offset=".5" style="stop-color:var(--dc2)"/><stop offset=".86" style="stop-color:var(--dc3)"/><stop offset="1" stop-color="#fff"/></radialGradient>
+    <linearGradient id="dc-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".55" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".34"/></linearGradient>
+    <linearGradient id="dc-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/></linearGradient>
+    <linearGradient id="dc-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--as1)"/><stop offset="1" style="stop-color:var(--as2)"/></linearGradient>
+    <radialGradient id="dc-g"><stop offset="0" style="stop-color:var(--as2)" stop-opacity=".95"/><stop offset=".5" style="stop-color:var(--as2)" stop-opacity=".5"/><stop offset="1" style="stop-color:var(--as2)" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dc-o" cx=".46" cy=".4" r=".62"><stop offset=".62" stop-color="#fff"/><stop offset=".86" stop-color="#E6F2FF"/><stop offset="1" stop-color="#9DB9DC"/></radialGradient>
+    <radialGradient id="dc-x"><stop offset="0" stop-color="#0B1220" stop-opacity=".34"/><stop offset="1" stop-color="#0B1220" stop-opacity="0"/></radialGradient>
+    <clipPath id="dc-k"><rect x="16" y="40" width="208" height="160" rx="44"/></clipPath><clipPath id="dc-e"><circle r="33"/></clipPath><clipPath id="dl-ok"><rect x="-37" y="-13" width="74" height="31" rx="11" transform="rotate(-9)"/></clipPath><clipPath id="dl-pi"><rect x="-37" y="-10" width="74" height="28" rx="11" transform="rotate(9)"/></clipPath><clipPath id="dl-ti"><rect x="-60" y="-10" width="120" height="70" rx="8" transform="rotate(-20)"/></clipPath><clipPath id="dl-td"><rect x="-60" y="-10" width="120" height="70" rx="8" transform="rotate(20)"/></clipPath></defs></svg>`;
+  // mood: feliz | ok | wow | piensa | triste
   const caja = (mood = 'feliz') => {
-    const guante = (x, y, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})"><circle r="13" fill="#fff"/><path d="M-10 6q10 8 20 0v5q-10 8-20 0z" fill="#C9D6F5"/><path d="M-4-12v9M3-12v9" stroke="#C9D6F5" stroke-width="2.5" stroke-linecap="round"/></g>`;
-    const pulgar = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-5-8q-2-16 5-17 7 0 5 15z" fill="#fff"/><rect x="-13" y="-10" width="26" height="22" rx="9" fill="#fff"/><path d="M-6-2h14M-6 4h13" stroke="#C9D6F5" stroke-width="2.5" stroke-linecap="round"/></g>`;
-    const tubo = (d) => `<path d="${d}" fill="none" stroke="${S}" stroke-width="13" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${O}" stroke-width="5" stroke-linecap="round" transform="translate(-2 -2)"/>`;
-    const izq = { feliz: tubo('M46 150q-24 12-20 38') + guante(26, 194, 10), ok: tubo('M46 150q-24 12-20 38') + guante(26, 194, 10), wow: tubo('M46 146Q16 132 20 96') + guante(20, 88, -12), piensa: tubo('M46 152q-26 16-4 40') + guante(48, 194, 60), triste: tubo('M46 154q-16 20-12 46') + guante(34, 206) }[mood];
-    const der = { feliz: tubo('M196 140q28-10 24-46') + guante(220, 84, 16), ok: tubo('M196 146q26 2 26-26') + pulgar(222, 112), wow: tubo('M196 140q30-14 26-50') + guante(222, 82, 14), piensa: tubo('M196 156q20 26-14 34-20 2-30-6') + guante(146, 182, -40), triste: tubo('M196 150q18 20 14 48') + guante(210, 204) }[mood];
-    const ojo = (x) => mood === 'ok' && x > 100 ? `<path d="M${x - 13} 130q13-15 26 0" fill="none" stroke="${N}" stroke-width="6" stroke-linecap="round"/>`
-      : `<g class="parpado"><ellipse cx="${x}" cy="126" rx="16" ry="${mood === 'wow' ? 20 : 18}" fill="#fff"/><g class="pupila"><circle cx="${x + 1}" cy="${mood === 'piensa' ? 118 : mood === 'triste' ? 131 : 127}" r="9" fill="${N}"/><circle cx="${x + 4}" cy="${mood === 'piensa' ? 114 : mood === 'triste' ? 127 : 123}" r="3.200" fill="#fff"/></g></g>`;
-    const ceja = { feliz: 'M66 101q12-8 24-2M124 99q12-6 24 2', ok: 'M66 101q12-8 24-2M124 105q12-10 24-2', wow: 'M66 95q12-10 24-3M124 92q12-7 24 3', piensa: 'M66 104q12-4 24 0M124 94q12-8 24 0', triste: 'M66 106q14-2 22-11M126 95q8 9 22 11' }[mood];
-    const boca = { feliz: `<path d="M84 154h46q0 25-23 25t-23-25z" fill="${N}"/><path d="M89 154h36v6q-18 4-36 0z" fill="#fff"/><path d="M94 173q13-10 26 0-12 11-26 0z" fill="#FF8FBE"/>`, ok: `<path d="M86 158q22 18 44-4" fill="none" stroke="${N}" stroke-width="6" stroke-linecap="round"/>`, wow: `<path d="M86 152h42q3 32-21 32t-21-32z" fill="${N}"/><path d="M90 152h34v6q-17 4-34 0z" fill="#fff"/><path d="M94 177q13-11 26 0-12 13-26 0z" fill="#FF8FBE"/>`, piensa: `<path d="M94 164q14-6 26 1" fill="none" stroke="${N}" stroke-width="6" stroke-linecap="round"/>`, triste: `<path d="M90 172q17-15 34 0" fill="none" stroke="${N}" stroke-width="6" stroke-linecap="round"/>` }[mood];
-    return `<g class="don ${mood}"><ellipse class="sombra" cx="124" cy="252" rx="78" ry="8" fill="#0A1B4D" opacity=".22"/>
-    <g><path d="M84 200v34M142 200v34" stroke="${S}" stroke-width="16" stroke-linecap="round"/><path d="M60 250v-8q0-12 14-14l4-6h18v28zM118 250v-8q0-12 14-14l4-6h18v28z" fill="${N}"/><path d="M58 246h40v7H58zM116 246h40v7h-40z" fill="${Y}"/></g>
-    <g class="cuerpo"><g class="brazo-i">${izq}</g>
-      <path d="M44 84 76 62h128l-32 22z" fill="${OL}"/><path d="M172 84l32-22v132l-32 22z" fill="${OS}"/><path d="M181 84v122M190 78v122M198 72v122" stroke="#93300A" stroke-width="3.500"/>
-      <rect x="42" y="82" width="132" height="134" rx="8" fill="${O}"/><path d="M42 200h132v8q0 8-8 8H50q-8 0-8-8z" fill="${OD}"/><path d="M42 90q0-8 8-8h116q8 0 8 8v4H42z" fill="${OD}"/>
-      <path d="M52 98v98M60 98v98M156 98v98M164 98v98" stroke="${OD}" stroke-width="3.500" stroke-linecap="round"/>
-      <g fill="${Y}"><rect x="38" y="78" width="18" height="18" rx="4"/><rect x="160" y="78" width="18" height="18" rx="4"/><rect x="38" y="202" width="18" height="18" rx="4"/><rect x="160" y="202" width="18" height="18" rx="4"/><path d="M196 58h11v15l-11 7zM196 182l11-7v17l-11 8z"/></g><g fill="${YD}"><circle cx="47" cy="87" r="3.500"/><circle cx="169" cy="87" r="3.500"/><circle cx="47" cy="211" r="3.500"/><circle cx="169" cy="211" r="3.500"/></g>
-      <g class="cara-don"><ellipse cx="66" cy="152" rx="9" ry="6" fill="#FF5E7E" opacity=".55"/><ellipse cx="149" cy="152" rx="9" ry="6" fill="#FF5E7E" opacity=".55"/>${ojo(82)}${ojo(132)}<path class="ceja" d="${ceja}" fill="none" stroke="${N}" stroke-width="5.500" stroke-linecap="round"/>${boca}${mood === 'triste' ? '<path class="gota" d="M64 142q8 11 0 15-9-4 0-15z" fill="#8FD6FF"/>' : ''}</g>
-      <g class="casco"><path d="M58 80q0-54 54-56 56 2 60 52l-2 6H60z" fill="${Y}"/><path d="M128 26q40 8 44 50l-2 6h-22q2-34-20-56z" fill="${YD}"/><path d="M98 22q14-6 28 0l4 58H94z" fill="#FFE48A"/><path d="M118 20q6 0 8 2l4 58h-10z" fill="#F2C94F"/><path d="M44 80q66-14 142-2 6 2 4 8-1 4-7 4-68-10-134 2-7 0-8-5t3-7z" fill="${Y}"/><path d="M49 92q68-12 134-2 6 0 7-4-68-12-148 1 1 5 7 5z" fill="${YD}"/><path d="M68 62q4-22 22-30" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></g>
-      <g class="brazo-d">${der}</g></g>
-    ${mood === 'piensa' ? `<g class="duda" fill="var(--link,#1746C8)"><circle cx="196" cy="34" r="4"/><circle cx="208" cy="22" r="6"/><circle cx="226" cy="8" r="8"/></g>` : ''}${mood === 'wow' ? `<g class="chispas" stroke="${Y}" stroke-width="5" stroke-linecap="round"><path d="M22 44v14M15 51h14M218 24v14M211 31h14M34 14v8M30 18h8"/></g>` : ''}</g>`;
+    // cada ojo: x, y, escala, pupila x, pupila y, radio, recorte del párpado
+    const M = {
+      feliz: [[86, 126, 1, 5, -3, 19], [156, 124, 1, 5, -3, 19]],
+      ok: [[86, 126, 1.04, 6, 2, 20], [156, 126, 1, 4, 3, 19, 'ok']],
+      wow: [[84, 122, 1.18, 0, -5, 15], [158, 120, 1.18, 0, -5, 15]],
+      piensa: [[86, 128, 1, 8, -12, 18], [156, 124, 1, 6, 0, 18, 'pi']],
+      triste: [[86, 130, .96, 0, 12, 17, 'ti'], [156, 130, .96, 0, 12, 17, 'td']]
+    }[mood];
+    const ojo = ([x, y, e, px, py, r, corte]) => `<g transform="translate(${x} ${y}) scale(${e})"><g class="ojo"><g ${corte ? `clip-path="url(#dl-${corte})"` : ''}>${corte ? '' : '<ellipse cy="5" rx="36" ry="35" fill="#0B1220" opacity=".1"/>'}<circle r="33" fill="url(#dc-o)"/><g clip-path="url(#dc-e)"><g class="pupila"><circle cx="${px}" cy="${py}" r="${r}" fill="#0A0C12"/><circle cx="${px + 7}" cy="${py - 7}" r="4.500" fill="#fff" opacity=".92"/></g></g></g></g></g>`;
+    return `<g class="don ${mood}"><ellipse class="sombra" cx="120" cy="212" rx="88" ry="10" fill="url(#dc-x)"/>
+    <g class="cuerpo"><g class="astro"><circle class="a-sol" cx="66" cy="46" r="38" fill="url(#dc-s)"/><path class="a-luna" d="M92-22a44 44 0 1 0 40 66A40 40 0 0 1 92-22z" fill="url(#dc-s)"/></g>
+      <rect x="16" y="40" width="208" height="160" rx="44" fill="url(#dc-c)"/>
+      <g clip-path="url(#dc-k)"><ellipse cx="76" cy="74" rx="66" ry="52" fill="url(#dc-g)" opacity=".8"/>${[34, 62, 90, 118, 146, 174, 202].map(x => `<rect x="${x - 7}" y="58" width="14" height="124" rx="7" fill="url(#dc-r)" opacity=".5"/>`).join('')}</g>
+      <rect x="18.500" y="42.500" width="203" height="155" rx="41.500" fill="none" stroke="url(#dc-b)" stroke-width="5"/>
+      <g fill="#fff" opacity=".72"><rect x="28" y="48" width="20" height="14" rx="7"/><rect x="192" y="48" width="20" height="14" rx="7"/><rect x="28" y="178" width="20" height="14" rx="7"/><rect x="192" y="178" width="20" height="14" rx="7"/></g>
+      ${M.map(ojo).join('')}${mood === 'triste' ? '<path class="gota" d="M58 158q10 14 0 19-10-5 0-19z" fill="#fff" opacity=".9"/>' : ''}</g>
+    ${mood === 'wow' ? '<g class="chispas" style="fill:var(--as1)"><path d="M18 14q2 10 12 12-10 2-12 12-2-10-12-12 10-2 12-12zM222 6q2 9 11 11-9 2-11 11-2-9-11-11 9-2 11-11zM128 2q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7z"/></g>' : ''}</g>`;
   };
-  const bot = (m, extra = '') => `<svg class="bot ${extra}" viewBox="0 0 248 262" role="img" aria-label="Don Caja">${caja(m)}</svg>`;
-  // Solo la cara, para la barra de respuesta
-  const cara = (m) => `<svg class="bot carita" viewBox="26 14 188 206" aria-hidden="true">${caja(m)}</svg>`;
-
-  // Contenedor de lado: [color, canal, luz]
-  const box = (x, y, w, h, [c, d, l]) => `<g transform="translate(${x} ${y})"><path fill="${c}" d="M0 0h${w}v${h}H0z"/><path stroke="${d}" stroke-width="2.500" d="${[...Array(Math.floor((w - 12) / 7))].map((_, k) => `M${9 + k * 7} 5v${h - 10}`).join('')}"/><path fill="${l}" d="M0 0h${w}v4H0z"/><path fill="${d}" d="M0 ${h - 4}h${w}v4H0zM0 0h4v${h}H0zM${w - 4} 0h4v${h}h-4z"/></g>`;
-  const P = ['#FFC51F', '#DB9A00', '#FFE48A'], R = ['#FF8FBE', '#DB5F93', '#FFC4DC'], Na = ['#FF7A3D', '#D2500F', '#FFA071'], V = ['#2CC2A5', '#128870', '#7FE3D0'], B = ['#fff', '#C2D0F2', '#fff'];
-  const ola = (y, a, w) => { let d = `M-${w} ${y}`; for (let x = -w; x < 960 + w; x += w) d += `q${w / 4}-${a} ${w / 2} 0t${w / 2} 0`; return d + 'V340H-' + w + 'z'; };
-  const gaviota = '<path d="M0 0q8-10 16 0 8-10 16 0-8-4-16 4-8-8-16-4z" fill="#fff"/>';
-  const nube = '<path d="M0 26q2-16 20-14Q28-6 48 2q14-8 26 6 18-2 18 18z" fill="#fff"/>';
-  const muelle = `<svg class="muelle" viewBox="0 0 960 340" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Don Caja saluda en el muelle mientras una grúa carga un barco">
-    <circle class="sol" cx="560" cy="106" r="70" fill="var(--sol)"/><circle cx="560" cy="106" r="96" fill="var(--sol)" opacity=".2"/>
-    <g class="nubes" opacity=".85"><g transform="translate(120 40)">${nube}</g><g transform="translate(400 18) scale(.7)">${nube}</g><g transform="translate(760 34) scale(1.1)">${nube}</g></g>
-    <path fill="var(--cerro2)" d="M0 158V120l70-36 66 34 60-22 84 40 90-44 80 40 70-20 90 34 80-46 84 40 70-26 116 44v0z"/><path fill="var(--cerro)" d="M0 170v-28l90-18 110 22 120-20 130 24 150-24 120 20 110-16 130 22v18z"/>
-    <path fill="var(--mar)" d="M0 158h960v182H0z"/>
-    <g class="barco"><g transform="translate(456 44)"><g class="humo" fill="#fff"><circle cx="322" cy="-26" r="7"/><circle cx="332" cy="-40" r="10"/><circle cx="346" cy="-58" r="13"/></g>
-      ${box(26, 56, 62, 26, P)}${box(90, 56, 62, 26, Na)}${box(154, 56, 62, 26, V)}${box(218, 56, 62, 26, R)}${box(26, 28, 62, 26, R)}${box(90, 28, 62, 26, B)}${box(154, 28, 62, 26, P)}${box(90, 0, 62, 26, V)}
-      <path fill="#fff" d="M286 4h50v78h-50z"/><path fill="#C2D0F2" d="M322 4h14v78h-14z"/><path fill="${N}" d="M280-4h62v12h-62z"/><path fill="#8FD6FF" d="M291 16h9v9h-9zM304 16h9v9h-9zM317 16h9v9h-9zM291 34h9v9h-9zM304 34h9v9h-9zM317 34h9v9h-9zM291 52h9v9h-9zM304 52h9v9h-9zM317 52h9v9h-9z"/><path fill="#FF7A3D" d="M314-22h18v18h-18z"/><path fill="${N}" d="M314-22h18v6h-18z"/>
-      <path fill="#142C78" d="M0 82h372l-24 58H34z"/><path fill="${N}" d="M22 120h334l-8 20H34z"/><path fill="#D11A3A" d="M29 132h322l-3 8H34z"/><path stroke="#fff" stroke-width="3" d="M8 92h358"/><circle cx="44" cy="106" r="6" fill="none" stroke="#fff" stroke-width="3"/></g></g>
-    <path class="ola1" fill="var(--ola)" opacity=".55" d="${ola(188, 9, 120)}"/><path class="ola2" fill="var(--mar)" d="${ola(204, 10, 160)}"/><path class="ola1 b" fill="var(--ola)" opacity=".3" d="${ola(220, 8, 120)}"/>
-    <g class="gav" transform="translate(300 70)">${gaviota}</g><g class="gav g2" transform="translate(220 100) scale(.7)">${gaviota}</g>
-    <g class="grua"><path stroke="var(--grua)" stroke-width="9" d="M838 244 846 40M928 244 920 40M842 150h82M840 200l84-50M844 150l80-60"/><path fill="var(--grua)" d="M640 34h316v13H640z"/><path stroke="var(--grua)" stroke-width="5" fill="none" d="M883 4 650 36M883 4l66 32M872 0h22v36h-22z"/><path fill="${N}" d="M860 47h34v22h-34z"/><path fill="#8FD6FF" d="M864 51h14v10h-14z"/>
-      <g class="carro"><path fill="${N}" d="M694 45h40v9h-40z"/><g class="cable"><path stroke="#fff" stroke-width="2.500" d="M700 54v32M728 54v32"/><path fill="${Y}" d="M682 84h64v6h-64z"/>${box(682, 90, 64, 28, Na)}</g></g></g>
-    <path fill="var(--piso)" d="M0 238h960v102H0z"/><path fill="var(--canto)" d="M0 238h960v9H0z"/><path fill="#0a1b4d22" d="M0 247h960v7H0z"/><g fill="${N}"><path d="M500 226h16v14h-16zM496 222h24v6h-24zM300 226h16v14h-16zM296 222h24v6h-24z"/></g>
-    ${box(18, 206, 108, 44, V)}${box(130, 206, 108, 44, R)}${box(72, 160, 108, 44, P)}${box(560, 206, 108, 44, B)}${box(612, 160, 108, 44, R)}${box(672, 206, 108, 44, Na)}
-    <path stroke="#FFC51F" stroke-width="5" stroke-dasharray="34 20" d="M0 322h960"/>
-    <g class="camion"><g transform="translate(0 256)">${box(0, 0, 116, 38, V)}<path fill="${N}" d="M-4 38h164v6H-4z"/><path fill="#fff" d="M124 6h24q8 0 11 9l5 11h6v14h-46z"/><path fill="#C2D0F2" d="M124 30h46v10h-46z"/><path fill="#1746C8" d="M142 11h6q4 0 6 6l4 9h-16z"/><circle cx="168" cy="33" r="3" fill="#FFE48A"/>${[18, 38, 96, 138, 158].map(x => `<g class="rueda"><circle cx="${x}" cy="46" r="9" fill="${N}"/><circle cx="${x}" cy="46" r="4" fill="#C2D0F2"/><path d="M${x - 3} 46h6" stroke="${N}" stroke-width="2"/></g>`).join('')}</g></g>
-    <g transform="translate(334 104) scale(.86)">${caja()}</g></svg>`;
+  const bot = (m, extra = '') => `<svg class="bot ${extra}" viewBox="0 -26 240 250" role="img" aria-label="Don Caja">${caja(m)}</svg>`;
+  const cara = (m) => `<svg class="bot carita" viewBox="4 -26 232 238" aria-hidden="true">${caja(m)}</svg>`;
 
   // Ilustraciones de los productos (96 × 96)
   const g = (p) => `<svg class="ilus" viewBox="0 0 96 96" aria-hidden="true"><ellipse cx="48" cy="88" rx="30" ry="4" fill="#0A1B4D" opacity=".14"/>${p}</svg>`;
@@ -118,5 +99,5 @@ window.D = (() => {
     cobija: g('<path d="M10 26q36-14 76 0v44q-38 14-76 0z" fill="#5C93FF"/><path d="M10 58q38 14 76 0v14q-38 14-76 0z" fill="#1746C8"/><path d="M20 34q8-6 14 0t14 0 14 0 14 0M20 46q8-6 14 0t14 0 14 0 14 0" stroke="#FFC51F" stroke-width="3.500" fill="none" stroke-linecap="round"/><path d="M80 70q8 4 4 12" stroke="#0A1B4D" stroke-width="3.500" fill="none"/><rect x="66" y="78" width="22" height="13" rx="4" fill="#0A1B4D"/><circle cx="73" cy="84.500" r="2.500" fill="#2CC2A5"/><path d="M79 84h5" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/>')
   };
   const flag = { mx: '<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#0B6B4F" d="M0 0h10v20H0z"/><path fill="#fff" d="M10 0h10v20H10z"/><path fill="#C8203A" d="M20 0h10v20H20z"/><circle cx="15" cy="10" r="2.400" fill="#8A6A3B"/></svg>', us: `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v20H0z"/>${[0, 2, 4, 6].map(k => `<path fill="#C8203A" d="M0 ${k * 2.86}h30v2.86H0z"/>`).join('')}<path fill="#1B2F6B" d="M0 0h13v11.4H0z"/></svg>` };
-  return { ic, bot, cara, prod, flag, muelle };
+  return { ic, bot, cara, prod, flag, defs };
 })();

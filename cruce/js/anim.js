@@ -34,7 +34,7 @@ window.A = (() => {
   const crece = (stage) => {
     if (!toque || Date.now() - toque.t > 1500) return go(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
     const r = toque.r;
-    return go(stage, [{ clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 12px)` }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: 460, easing: 'cubic-bezier(.3,.9,.3,1)' });
+    return go(stage, [{ clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 32px)` }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: 460, easing: 'cubic-bezier(.3,.9,.3,1)' });
   };
 
   // Lluvia de contenedores
@@ -57,10 +57,10 @@ window.A = (() => {
     pend = requestAnimationFrame(() => {
       pend = 0; if (!target?.closest) return;
       if (fino.matches || buttons) {
-        const b = target.closest('.btn:not(:disabled),.stopm'); if (b !== iman) suelta();
+        const b = target.closest('#stage .btn:not(:disabled),.btn:not(:disabled),.pill,.redondo'); if (b !== iman) suelta();
         if (b) { iman = b; b.classList.add('iman'); const w = b.offsetWidth / 2, h = b.offsetHeight / 2, r = b.getBoundingClientRect(); b.style.translate = `${Math.max(-6, Math.min(6, (x - r.left - w) / w * 6))}px ${Math.max(-4, Math.min(4, (y - r.top - h) / h * 4))}px`; }
       }
-      const L = target.closest('.card,.uni,.curso,.caso,.row,.opt,.hero,.new,.prod,.btn');
+      const L = target.closest('.card,.curso,.caso,.row,.opt,.hero,.new,.prod,.btn,.reto');
       if (L !== luz) { luz?.classList.remove('ilum'); luz = L; }
       if (L) { const r = L.getBoundingClientRect(); L.classList.add('ilum'); L.style.setProperty('--sx', x - r.left + 'px'); L.style.setProperty('--sy', y - r.top + 'px'); }
       document.querySelectorAll('.don').forEach(d => { const r = d.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return; const a = x - r.left - r.width / 2, c = y - r.top - r.height / 2, m = Math.hypot(a, c) || 1, k = Math.min(1, m / 120); d.style.setProperty('--px', a / m * 5 * k + 'px'); d.style.setProperty('--py', c / m * 6 * k + 'px'); });
@@ -73,9 +73,5 @@ window.A = (() => {
   addEventListener('pointercancel', apaga, { passive: true });
   document.addEventListener('pointerleave', apaga);
 
-  // Lo que no se ve, no se anima
-  const ojo = 'IntersectionObserver' in window ? new IntersectionObserver(L => L.forEach(x => x.target.classList.toggle('quieto', !x.isIntersecting))) : null;
-  const vigila = (r) => { ojo?.disconnect(); r.querySelectorAll('.muelle,.barco-mio').forEach(e => ojo?.observe(e)); };
-
-  return { calm, go, cuenta, desliza, sacude, brinca, escalon, pliega, crece, lluvia, vigila, REBOTE, SUAVE };
+  return { calm, go, cuenta, desliza, sacude, brinca, escalon, pliega, crece, lluvia, REBOTE, SUAVE };
 })();
