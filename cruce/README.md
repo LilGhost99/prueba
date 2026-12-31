@@ -11,6 +11,8 @@ El nombre viene del NICO, el Número de Identificación Comercial: los dos dígi
 
 Es HTML, CSS y JavaScript, sin instalación. El contenido está en `js/curso-mx.js`, `js/curso-1.js` y `js/curso-2.js`.
 
+La mascota es una imagen por pose, en `img/nico-<pose>.webp` (480 × 480, fondo transparente).
+
 Al publicar cambios, sube `V` en `sw.js` y los `?v=` de `index.html` al mismo número. La clave `cruce:v1` guarda el avance de los usuarios: no la cambies.
 
 Es material de estudio. Los códigos arancelarios del curso México todavía no se revisan uno por uno contra la tarifa vigente.

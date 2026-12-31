@@ -13,11 +13,15 @@ addEventListener('error', async () => {
   if (v && v.children.length) return;
   try { if (sessionStorage.getItem('cruce:rescate')) return; sessionStorage.setItem('cruce:rescate', '1'); } catch { return; }
   try {
-    for (const k of await caches.keys()) if (k.startsWith('cruce-')) await caches.delete(k);
-    const r = await navigator.serviceWorker?.getRegistration('./'); if (r && r.scope.includes('/cruce/')) await r.unregister();
+    for (const k of await caches.keys()) if (/^(cruce-|nico:)/.test(k)) await caches.delete(k);
+    const r = await navigator.serviceWorker?.getRegistration('./'); if (r && r.scope !== location.origin + '/') await r.unregister();
   } catch {}
   location.replace(location.pathname + '?r=' + Date.now());
 }, true);
+</script>
+<script>
+/* Nico se mudó a su propio repo. Desde la dirección vieja manda a la nueva, solo si ya está en línea. El avance es el mismo. */
+if (location.pathname.startsWith('/prueba/cruce/')) fetch('/nico/manifest.webmanifest', { cache: 'no-store' }).then(r => { if (r.ok) location.replace('/nico/'); }).catch(() => {});
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -26,8 +30,8 @@ addEventListener('error', async () => {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nico">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/style.css?v=10">
-<link rel="stylesheet" href="css/anim.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/anim.css?v=11">
 </head>
 <body>
 <header id="top"></header>
@@ -36,11 +40,11 @@ addEventListener('error', async () => {
 <div id="stage" hidden></div>
 <div id="sheet" hidden></div>
 <noscript>Nico necesita JavaScript para funcionar.</noscript>
-<script src="js/curso-1.js?v=10"></script>
-<script src="js/curso-2.js?v=10"></script>
-<script src="js/curso-mx.js?v=10"></script>
-<script src="js/dibujos.js?v=10"></script>
-<script src="js/anim.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/curso-1.js?v=11"></script>
+<script src="js/curso-2.js?v=11"></script>
+<script src="js/curso-mx.js?v=11"></script>
+<script src="js/dibujos.js?v=11"></script>
+<script src="js/anim.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>

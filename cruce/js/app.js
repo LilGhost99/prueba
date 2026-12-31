@@ -7,7 +7,6 @@ const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const 
 const take = (a, n) => mix(a).slice(0, n);
 const { ic, bot, flag } = D;
 
-document.body.insertAdjacentHTML('afterbegin', D.defs);
 
 /* ---------- datos ---------- */
 const METAS_US = ['Presentarte y contestar a un comprador en inglés.', 'Hablar de precio, pago y descuentos.', 'Elegir el Incoterm y explicarlo.', 'Nombrar y revisar los documentos de un embarque.', 'Avisar de un retraso y hablar de demoras.', 'Entender qué pasa al cruzar el puente.', 'Saber quién declara y qué pide la aduana de Estados Unidos.', 'Describir un producto para clasificarlo allá.', 'Explicar si tu producto califica para el T-MEC.', 'Calcular cuánto cuesta poner el producto en Estados Unidos.', 'Saber qué agencia revisa tu producto.', 'Resolver reclamos y contestar cartas de la aduana.'];
@@ -217,7 +216,7 @@ const miss = (x, html) => {
   if (!R.slip) { count(x); R.slip = true; save(); }
   ding(false);
   const f = $('.foot'); f.className = 'foot no';
-  f.firstChild.innerHTML = `<div class="dice"><div><h3>Casi. Corrígelo aquí mismo</h3><p role="status">${html}</p></div>${D.cara('piensa')}</div><div class="two"><button class="btn sec" id="show">Ver respuesta</button><button class="btn" id="chk">Revisar</button></div>`;
+  f.firstChild.innerHTML = `<div class="dice"><div><h3>Casi. Corrígelo aquí mismo</h3><p role="status">${html}</p></div>${D.cara('lee')}</div><div class="two"><button class="btn sec" id="show">Ver respuesta</button><button class="btn" id="chk">Revisar</button></div>`;
   $('#chk').onclick = R.check; upd();
   $('#show').onclick = () => { R.reveal?.(); settle(false, x); };
   $$('.line .bad,.opts .opt.no,#ans').forEach(A.sacude);
@@ -424,7 +423,7 @@ const finish = () => {
   const goal = day < S.goal && S.days[key()] >= S.goal;
   frame('', '<button class="btn" id="go">Continuar</button>', 1);
   $('.body>div').className = 'fin';
-  $('.fin').innerHTML = `${bot(pass ? (pct === 100 ? 'wow' : 'feliz') : 'triste')}<h2>${esc(pass ? R.title : 'Te faltó poquito')}</h2>
+  $('.fin').innerHTML = `${bot(pass ? (pct === 100 ? 'wow' : 'ok') : 'triste')}<h2>${esc(pass ? R.title : 'Te faltó poquito')}</h2>
     <p>${pass ? (R.text || (S.streak > was ? `Racha de ${S.streak} ${S.streak === 1 ? 'día' : 'días'}. Mañana seguimos.` : goal ? 'Cumpliste tu meta de hoy.' : 'Listo, una lección más.')) : 'Necesitas 80% para pasar. Repasa y vuelve a intentarlo.'}</p>
     ${R.exam && pass ? '<span class="sello">Aprobado</span>' : ''}<div class="nums"><div><b>+${R.good || !R.sprint ? xp : 0}</b><span>puntos</span></div><div><b>${R.sprint ? R.good : pct + '%'}</b><span>${R.sprint ? 'aciertos' : 'a la primera'}</span></div><div><b>${S.streak}</b><span>${S.streak === 1 ? 'día' : 'días'} de racha</span></div></div>`;
   $('#go').onclick = quit; $('#go').focus({ preventScroll: true });
@@ -488,10 +487,12 @@ const screens = {
     const reto = mx() ? CLAS[Object.keys(CLAS)[((n - first) % 28 + 28) % 28]] : null;
     if (abierta === null) abierta = h ? h[0] : -1;
     const u0 = h && CURSO[h[0]], listas = h ? STOPS.filter((_, i) => S.done[lid(h[0], i)]).length : 7;
-    const [hl, ht] = hechas(S.curso);
+    const [hl, ht] = hechas(S.curso), hora = new Date().getHours();
+    // Nico: duerme de noche si ya cumpliste, se asusta si la racha está por perderse
+    const pose = t >= S.goal ? (hora >= 21 || hora < 5 ? 'duerme' : 'ok') : S.streak && !t && hora >= 20 ? 'susto' : 'vuela';
     return `<div class="wrap hoja"><section class="hero"><div class="ht"><p>${h ? `Unidad ${h[0] + 1} de ${CURSO.length}` : 'Curso completo'}</p><h1>${h ? esc(u0.title) : `Llegaste a ${CURSOS[S.curso].fin}`}</h1>
         <p class="meta-u">${h ? esc(u0.goal) : 'Ya hiciste todas las lecciones. Sigue con Repaso y Casos.'}</p></div>
-        <button class="pill" id="cont"><span><small>${h ? (S.done[lid(0, 0)] ? 'Continuar' : 'Empezar') : 'Ir a'}</small><b>${h ? STOPS[h[1]][1] : 'Repaso'}</b></span><i>${ic.ir}</i></button>${bot(t >= S.goal ? 'ok' : 'feliz', 'asoma-hero')}</section>
+        <button class="pill" id="cont"><span><small>${h ? (S.done[lid(0, 0)] ? 'Continuar' : 'Empezar') : 'Ir a'}</small><b>${h ? STOPS[h[1]][1] : 'Repaso'}</b></span><i>${ic.ir}</i></button>${bot(pose, 'asoma-hero')}</section>
       <div class="duo"><section class="dato d1"><i>${ic.palabras}</i><span>Lecciones</span><b>${hl}<small> de ${ht}</small></b></section><section class="dato d2"><i>${ic.fuego}</i><span>Racha</span><b>${S.streak}<small> ${S.streak === 1 ? 'día' : 'días'}</small></b></section></div>
       <section class="hoy"><div><b>${t >= S.goal ? 'Meta cumplida' : 'Tu meta de hoy'}</b><span>${t} de ${S.goal} puntos</span></div><div class="meter gorda"><i style="width:${Math.min(100, 100 * t / S.goal)}%"></i></div>
         <div class="sem" role="img" aria-label="Días practicados esta semana: ${wk.filter(w => w.on).length}">${wk.map(w => `<i class="${w.on ? 'on' : ''} ${w.k === key() ? 'hoy' : ''}">${w.on ? ic.ok : w.l}</i>`).join('')}</div></section>
@@ -507,19 +508,19 @@ const screens = {
   },
   repaso() {
     const d = due().length, seen = Object.keys(S.words).filter(i => byId[i]).length, mal = S.miss.filter(i => byId[i]).length, row = (id, i, b, s, n, off) => `<button class="row ${id === 'r1' ? 'main' : ''}" id="${id}" ${off ? 'disabled style="opacity:.55"' : ''}><span class="ic">${ic[i]}</span><span><b>${b}</b><small class="mut">${s}</small></span><em>${n}</em></button>`;
-    return `<div class="cap">${bot('ok', 'asoma-cap')}<h1>${d ? `Te ${d === 1 ? 'toca' : 'tocan'} ${d} hoy` : seen ? 'Vas al corriente' : 'Aquí vas a repasar'}</h1>
+    return `<div class="cap">${bot('guino', 'asoma-cap')}<h1>${d ? `Te ${d === 1 ? 'toca' : 'tocan'} ${d} hoy` : seen ? 'Vas al corriente' : 'Aquí vas a repasar'}</h1>
       <p>${seen ? 'Aquí regresa lo que ya aprendiste, justo cuando se te está por olvidar: al día siguiente, a los 3, 7, 14 y 30 días.' : 'Haz tu primera lección en Ruta. Lo que aprendas aparece aquí para que no se te olvide.'}</p></div><div class="pane"><div class="stack">
       ${row('r1', 'repaso', 'Repaso del día', 'Lo que ya casi se te olvida', d || '', !seen)}${row('r2', 'error', 'Mis errores', 'Hasta que salgan bien', mal || '', !mal)}
       ${row('r3', 'reloj', 'Contrarreloj', 'Todas las que puedas en 60 segundos', S.sprint || '', seen < 4)}${mx() ? '' : row('r4', 'voz', 'Puro oído', 'Escucha y escribe', '', seen < 4 || !canSay())}
       ${SR && !mx() ? row('r5', 'mic', 'Pronunciación', 'Di frases y revisa si se te entiende', '', seen < 4 || !canMic()) : ''}</div></div>`;
   },
   casos() {
-    if (mx()) return `<div class="cap">${bot('piensa', 'asoma-cap')}<h1>Casos prácticos</h1><p>Práctica libre con productos y números. No necesitas ir en orden y puedes repetir las veces que quieras.</p></div><div class="pane">
+    if (mx()) return `<div class="cap">${bot('compu', 'asoma-cap')}<h1>Casos prácticos</h1><p>Práctica libre con productos y números. No necesitas ir en orden y puedes repetir las veces que quieras.</p></div><div class="pane">
       <button class="caso" id="cl"><span class="ic">${ic.etiqueta}</span><span><b>Clasifica un producto</b><small>Encuentra capítulo, partida y subpartida de un producto real.</small></span><em>${S.clas || 0}</em></button>
       <button class="caso" id="imp"><span class="ic">${ic.pesos}</span><span><b>Calcula lo que se paga</b><small>Valor en aduana, IGI, DTA e IVA de una importación.</small></span><em>${S.imp || 0}</em></button>
       <div class="card"><h3>Cómo clasificar</h3><ol><li>Conoce el producto: qué es, de qué está hecho, para qué sirve.</li><li>Elige el capítulo y revisa sus notas.</li><li>Elige la partida que mejor lo describe.</li><li>Elige la subpartida comparando el mismo nivel.</li><li>En la vida real, sigues con la fracción y el NICO en la tarifa.</li></ol></div>
       <div class="card"><h3>Cómo calcular</h3><dl class="facts"><div><dt>Valor en aduana</dt><dd>precio + flete + seguro</dd></div><div><dt>IGI</dt><dd>valor × tasa</dd></div><div><dt>DTA</dt><dd>valor × 0.008</dd></div><div><dt>IVA</dt><dd>(valor + IGI + DTA) × 16%</dd></div></dl><small class="mut">Simplificado: no incluye prevalidación, cuotas compensatorias ni otros gastos. El DTA tiene un mínimo fijo.</small></div></div>`;
-    return `<div class="cap">${bot('piensa', 'asoma-cap')}<h1>Cuánto cuesta de verdad</h1><p>Cada caso es un embarque distinto. Lees los datos en inglés y calculas arancel, cuotas y costo final, como lo haría un importador.</p></div><div class="pane">
+    return `<div class="cap">${bot('compu', 'asoma-cap')}<h1>Cuánto cuesta de verdad</h1><p>Cada caso es un embarque distinto. Lees los datos en inglés y calculas arancel, cuotas y costo final, como lo haría un importador.</p></div><div class="pane">
       <button class="btn" id="caso">Nuevo caso</button>
       <div class="nums"><div><b>${S.casos}</b><span>resueltos</span></div><div><b class="sm">0.3464%</b><span>MPF</span></div><div><b class="sm">0.125%</b><span>HMF, solo barco</span></div></div>
       <div class="card"><h2>La receta</h2><dl class="facts"><div><dt>Customs value</dt><dd>piezas × precio</dd></div><div><dt>Duty</dt><dd>valor × tasa</dd></div><div><dt>MPF</dt><dd>mín. $34.58, máx. $670.86</dd></div><div><dt>HMF</dt><dd>solo si va por barco</dd></div><div><dt>Landed cost</dt><dd>todo sumado</dd></div></dl>
@@ -527,7 +528,7 @@ const screens = {
   },
   palabras() {
     const mapa = mx() && vista === 'mapa';
-    return `<div class="cap">${bot('feliz', 'asoma-cap')}<h1>Consulta</h1><p>${mx() ? 'Tu diccionario de conceptos y el mapa de las 22 secciones de la tarifa.' : `Las ${WORDS.length} palabras del curso con su significado y audio.`}</p></div><div class="pane">${mx() ? `<div class="seg ${mapa ? 'der' : ''}"><button data-v="conceptos" aria-pressed="${!mapa}">Conceptos</button><button data-v="mapa" aria-pressed="${mapa}">Mapa de la tarifa</button></div>` : ''}
+    return `<div class="cap">${bot('lee', 'asoma-cap')}<h1>Consulta</h1><p>${mx() ? 'Tu diccionario de conceptos y el mapa de las 22 secciones de la tarifa.' : `Las ${WORDS.length} palabras del curso con su significado y audio.`}</p></div><div class="pane">${mx() ? `<div class="seg ${mapa ? 'der' : ''}"><button data-v="conceptos" aria-pressed="${!mapa}">Conceptos</button><button data-v="mapa" aria-pressed="${mapa}">Mapa de la tarifa</button></div>` : ''}
       ${mapa ? `<p>De lo más natural a lo más elaborado. Busca primero la sección y luego el capítulo.</p><ul class="secc">${SECC.map(x => `<li><b>${x[0]}</b><span>${esc(x[1])}</span><em>${x[2]}</em></li>`).join('')}</ul><small class="mut">Nombres resumidos. El capítulo 77 está reservado.</small>` : `<div class="filters"><input type="search" id="q" placeholder="Buscar" aria-label="Buscar"><select id="fu" aria-label="Unidad"><option value="">Unidades</option>${CURSO.map((u, i) => `<option value="${i}">${esc(u.title)}</option>`).join('')}</select><select id="fs" aria-label="Estado"><option value="">Estado</option><option value="1">Lo que ya vi</option><option value="2">Lo que me cuesta</option></select><select id="fo" class="todo" aria-label="Orden"><option value="u">Ordenar: por unidad</option><option value="a">Ordenar: de la A a la Z</option><option value="z">Ordenar: de la Z a la A</option><option value="d">Ordenar: lo que menos domino</option></select></div><ul class="words" id="list"></ul>`}</div>`;
   },
   yo() {
@@ -643,7 +644,7 @@ const wire = {
 };
 let visto = null; // lo último que mostró la barra, para contar desde ahí
 const top = () => {
-  $('#top').innerHTML = `<div><span class="ava" aria-hidden="true">${D.cara('feliz')}</span><button id="cu" aria-label="Cambiar de curso. Ahora: ${CURSOS[S.curso].n}"><b>${flag[S.curso]}${CURSOS[S.curso].n}${ic.abajo}</b><small>${CURSOS[S.curso].sub}</small></button><span title="Racha">${ic.fuego}<b></b></span><span title="Puntos">${ic.xp}<b></b></span><button id="ay0" aria-label="Ayuda">${ic.ayuda}</button></div>`;
+  $('#top').innerHTML = `<div><span class="ava" aria-hidden="true">${D.cara('vuela')}</span><button id="cu" aria-label="Cambiar de curso. Ahora: ${CURSOS[S.curso].n}"><b>${flag[S.curso]}${CURSOS[S.curso].n}${ic.abajo}</b><small>${CURSOS[S.curso].sub}</small></button><span title="Racha">${ic.fuego}<b></b></span><span title="Puntos">${ic.xp}<b></b></span><button id="ay0" aria-label="Ayuda">${ic.ayuda}</button></div>`;
   $('#cu').onclick = elegir; $('#ay0').onclick = ayuda;
   const v = visto || [S.streak, S.xp]; $$('#top span[title]').forEach((e, i) => { const n = [S.streak, S.xp][i]; A.cuenta($('b', e), v[i], n); if (n > v[i]) e.classList.add('sube'); }); visto = [S.streak, S.xp];
 };

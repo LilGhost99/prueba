@@ -1,5 +1,4 @@
 /* Movimiento de Nico. Solo transform y opacity en lo que se repite, para que no se trabe en el teléfono. */
-.don *{transform-box:fill-box}
 /* --- botón que se hunde --- */
 .btn,.pill,.redondo{position:relative;overflow:hidden;transition:transform .28s cubic-bezier(.3,1.7,.5,1),translate .32s cubic-bezier(.3,1.5,.5,1),background .2s,color .2s}.iman{transition:transform .16s,translate .08s}
 .btn:active:not(:disabled),.pill:active{transform:scale(.95)}.redondo:active{transform:scale(.86)}.pill i svg,.redondo svg{transition:transform .32s cubic-bezier(.3,1.7,.5,1)}.pill:active i svg,.redondo:active svg{transform:translateX(6px)}
@@ -48,18 +47,17 @@
 .sem .on{animation:sellito .44s cubic-bezier(.3,1.7,.5,1) both}@keyframes sellito{from{transform:scale(0) rotate(-40deg)}}
 .barco-mio{animation:mece 5s ease-in-out infinite;transform-origin:50% 100%}@keyframes mece{0%,100%{transform:rotate(-.8deg)}50%{transform:rotate(.8deg) translateY(3px)}}
 #sheet{animation:velo .24s}@keyframes velo{from{opacity:0}}#sheet>div{animation:hoja .44s cubic-bezier(.3,1.2,.4,1)}@keyframes hoja{from{transform:translateY(100%)}}
-/* --- Nico --- */
-.a-luna{display:none}[data-luz=noche] .a-luna{display:block}[data-luz=noche] .a-sol{display:none}
-.don .cuerpo{transform-origin:50% 100%;animation:respira 3.2s ease-in-out infinite}@keyframes respira{50%{transform:scale(1.018,.975)}}
-.don .astro{transform-origin:center;animation:astro 5s ease-in-out infinite}@keyframes astro{50%{transform:translateY(-5px) rotate(4deg)}}
-.don .ojo{transform-box:view-box;transform-origin:0 0;animation:parpadea 4.6s infinite}.don g:nth-of-type(2)>.ojo{animation-delay:.03s}@keyframes parpadea{0%,92%,100%{transform:none}95%{transform:scale(1.06,.06)}}
-.don .pupila{transform:translate(calc(var(--px,0px)*2),calc(var(--py,0px)*1.6));transition:transform .2s cubic-bezier(.3,1.3,.5,1)}
-.don.feliz .pupila{animation:mira 9s ease-in-out infinite}@keyframes mira{0%,40%,100%{translate:0 0}46%,58%{translate:-14px 4px}64%,76%{translate:4px 9px}}
-.don.wow .cuerpo{animation:festeja .56s cubic-bezier(.3,.6,.4,1) infinite alternate}@keyframes festeja{from{transform:scale(1.07,.9)}to{transform:translateY(-14px) scale(.95,1.05)}}.don.wow .ojo{animation:abre .56s ease-in-out infinite alternate}@keyframes abre{to{transform:scale(1.08)}}
-.don.wow .sombra{transform-origin:center;animation:sombra .56s infinite alternate}@keyframes sombra{to{transform:scale(.72);opacity:.5}}
-.don .chispas path{transform-origin:center;animation:chispa .9s ease-in-out infinite alternate}.don .chispas path+path{animation-delay:-.4s}@keyframes chispa{from{opacity:.1;transform:scale(.3) rotate(-30deg)}}
-.don.ok .cuerpo{animation:asiente 1.9s cubic-bezier(.3,1.2,.5,1) infinite}@keyframes asiente{0%,56%,100%{transform:none}14%{transform:rotate(-4deg) translateY(-3px)}30%{transform:rotate(3deg)}}
-.don.piensa .cuerpo{animation:ladea 3.6s ease-in-out infinite}@keyframes ladea{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}.don.piensa .pupila{animation:piensa 3.6s ease-in-out infinite}@keyframes piensa{0%,30%,100%{translate:0 0}50%,80%{translate:-15px 0}}
-.don.triste .cuerpo{animation:suspira 3.4s ease-in-out infinite}@keyframes suspira{50%{transform:scale(1.03,.93)}}.don .gota{transform-origin:center;animation:gota 2s ease-in infinite}@keyframes gota{0%{transform:scale(.1);opacity:0}30%{transform:none;opacity:1}100%{transform:translateY(30px);opacity:0}}
-.ava .don *{animation:none}.ava .don .ojo{animation:parpadea 4.6s infinite}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* --- Nico: la imagen flota, su sombra responde y el cuerpo se inclina hacia donde tocas --- */
+.don{display:block;aspect-ratio:1}.don:not([class*=asoma]){position:relative}.don img{display:block;width:100%;height:100%;position:relative;transform-origin:50% 90%;translate:calc(var(--px,0px)*1.4) var(--py,0px);transition:translate .3s cubic-bezier(.3,1.3,.5,1);animation:flota 3.4s ease-in-out infinite;user-select:none;-webkit-user-drag:none}
+.don .sombra{position:absolute;left:22%;right:22%;bottom:-3%;height:7%;border-radius:50%;background:radial-gradient(closest-side,#0b122052,#0b122000);animation:sombra 3.4s ease-in-out infinite}
+@keyframes flota{50%{transform:translateY(-6%) rotate(-1.500deg)}}@keyframes sombra{50%{transform:scale(.8);opacity:.6}}
+.don.vuela img{animation:vuela 2.6s ease-in-out infinite}@keyframes vuela{0%,100%{transform:rotate(1deg)}30%{transform:translate(-3%,-7%) rotate(-4deg)}65%{transform:translate(2%,-4%) rotate(3deg)}}
+.don.wow img{animation:festeja .62s cubic-bezier(.3,.6,.4,1) infinite alternate}.don.wow .sombra{animation:sombra .62s infinite alternate}@keyframes festeja{from{transform:scale(1.05,.93) rotate(-3deg)}to{transform:translateY(-9%) scale(.97,1.04) rotate(3deg)}}
+.don.ok img{animation:asiente 2s cubic-bezier(.3,1.2,.5,1) infinite}@keyframes asiente{0%,60%,100%{transform:none}16%{transform:rotate(-5deg) translateY(-3%)}34%{transform:rotate(3deg)}}
+.don.susto img{animation:tiembla .22s linear infinite}@keyframes tiembla{0%,100%{transform:translate(-1%,0)}50%{transform:translate(1%,-1%) rotate(.8deg)}}
+.don.duerme img{animation:respira 4.4s ease-in-out infinite}@keyframes respira{50%{transform:scale(1.025,.97)}}
+.don.triste img{animation:suspira 3.4s ease-in-out infinite}@keyframes suspira{50%{transform:scale(1.03,.94)}}
+.ava .don img{animation:none}.ava .sombra{display:none}
+@media(prefers-reduced-motion:reduce){.don img,.don .sombra{animation:none}}

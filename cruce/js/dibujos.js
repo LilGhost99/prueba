@@ -1,5 +1,4 @@
-/* Dibujos en SVG: íconos, Nico (la mascota) y los productos.
-   Las partes que se mueven llevan clase (ojo, pupila, cuerpo…) y se animan en css/anim.css. */
+/* Dibujos: íconos y productos en SVG, y Nico (la mascota), que es una imagen por pose. Su movimiento está en css/anim.css. */
 window.D = (() => {
   const i = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const ic = {
@@ -32,39 +31,11 @@ window.D = (() => {
     error: i('<path d="M12 4 2.500 20h19zM12 10v4M12 17h.01"/>')
   };
 
-  // Nico: un contenedor de vidrio suave con ojos grandes. El color y el astro de atrás cambian con la hora (variables en style.css).
-  // Los degradados viven una sola vez en D.defs; así no se repiten ids ni se pierden al ocultar una pantalla.
-  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <radialGradient id="dc-c" cx=".5" cy=".6" r=".72"><stop offset="0" style="stop-color:var(--dc1)"/><stop offset=".5" style="stop-color:var(--dc2)"/><stop offset=".86" style="stop-color:var(--dc3)"/><stop offset="1" stop-color="#fff"/></radialGradient>
-    <linearGradient id="dc-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".55" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".34"/></linearGradient>
-    <linearGradient id="dc-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/></linearGradient>
-    <linearGradient id="dc-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--as1)"/><stop offset="1" style="stop-color:var(--as2)"/></linearGradient>
-    <radialGradient id="dc-g"><stop offset="0" style="stop-color:var(--as2)" stop-opacity=".95"/><stop offset=".5" style="stop-color:var(--as2)" stop-opacity=".5"/><stop offset="1" style="stop-color:var(--as2)" stop-opacity="0"/></radialGradient>
-    <radialGradient id="dc-o" cx=".46" cy=".4" r=".62"><stop offset=".62" stop-color="#fff"/><stop offset=".86" stop-color="#E6F2FF"/><stop offset="1" stop-color="#9DB9DC"/></radialGradient>
-    <radialGradient id="dc-x"><stop offset="0" stop-color="#0B1220" stop-opacity=".34"/><stop offset="1" stop-color="#0B1220" stop-opacity="0"/></radialGradient>
-    <clipPath id="dc-k"><rect x="16" y="40" width="208" height="160" rx="44"/></clipPath><clipPath id="dc-e"><circle r="33"/></clipPath><clipPath id="dl-ok"><rect x="-37" y="-13" width="74" height="31" rx="11" transform="rotate(-9)"/></clipPath><clipPath id="dl-pi"><rect x="-37" y="-10" width="74" height="28" rx="11" transform="rotate(9)"/></clipPath><clipPath id="dl-ti"><rect x="-60" y="-10" width="120" height="70" rx="8" transform="rotate(-20)"/></clipPath><clipPath id="dl-td"><rect x="-60" y="-10" width="120" height="70" rx="8" transform="rotate(20)"/></clipPath></defs></svg>`;
-  // mood: feliz | ok | wow | piensa | triste
-  const caja = (mood = 'feliz') => {
-    // cada ojo: x, y, escala, pupila x, pupila y, radio, recorte del párpado
-    const M = {
-      feliz: [[86, 126, 1, 5, -3, 19], [156, 124, 1, 5, -3, 19]],
-      ok: [[86, 126, 1.04, 6, 2, 20], [156, 126, 1, 4, 3, 19, 'ok']],
-      wow: [[84, 122, 1.18, 0, -5, 15], [158, 120, 1.18, 0, -5, 15]],
-      piensa: [[86, 128, 1, 8, -12, 18], [156, 124, 1, 6, 0, 18, 'pi']],
-      triste: [[86, 130, .96, 0, 12, 17, 'ti'], [156, 130, .96, 0, 12, 17, 'td']]
-    }[mood];
-    const ojo = ([x, y, e, px, py, r, corte]) => `<g transform="translate(${x} ${y}) scale(${e})"><g class="ojo"><g ${corte ? `clip-path="url(#dl-${corte})"` : ''}>${corte ? '' : '<ellipse cy="5" rx="36" ry="35" fill="#0B1220" opacity=".1"/>'}<circle r="33" fill="url(#dc-o)"/><g clip-path="url(#dc-e)"><g class="pupila"><circle cx="${px}" cy="${py}" r="${r}" fill="#0A0C12"/><circle cx="${px + 7}" cy="${py - 7}" r="4.500" fill="#fff" opacity=".92"/></g></g></g></g></g>`;
-    return `<g class="don ${mood}"><ellipse class="sombra" cx="120" cy="212" rx="88" ry="10" fill="url(#dc-x)"/>
-    <g class="cuerpo"><g class="astro"><circle class="a-sol" cx="66" cy="46" r="38" fill="url(#dc-s)"/><path class="a-luna" d="M92-22a44 44 0 1 0 40 66A40 40 0 0 1 92-22z" fill="url(#dc-s)"/></g>
-      <rect x="16" y="40" width="208" height="160" rx="44" fill="url(#dc-c)"/>
-      <g clip-path="url(#dc-k)"><ellipse cx="76" cy="74" rx="66" ry="52" fill="url(#dc-g)" opacity=".8"/>${[34, 62, 90, 118, 146, 174, 202].map(x => `<rect x="${x - 7}" y="58" width="14" height="124" rx="7" fill="url(#dc-r)" opacity=".5"/>`).join('')}</g>
-      <rect x="18.500" y="42.500" width="203" height="155" rx="41.500" fill="none" stroke="url(#dc-b)" stroke-width="5"/>
-      <g fill="#fff" opacity=".72"><rect x="28" y="48" width="20" height="14" rx="7"/><rect x="192" y="48" width="20" height="14" rx="7"/><rect x="28" y="178" width="20" height="14" rx="7"/><rect x="192" y="178" width="20" height="14" rx="7"/></g>
-      ${M.map(ojo).join('')}${mood === 'triste' ? '<path class="gota" d="M58 158q10 14 0 19-10-5 0-19z" fill="#fff" opacity=".9"/>' : ''}</g>
-    ${mood === 'wow' ? '<g class="chispas" style="fill:var(--as1)"><path d="M18 14q2 10 12 12-10 2-12 12-2-10-12-12 10-2 12-12zM222 6q2 9 11 11-9 2-11 11-2-9-11-11 9-2 11-11zM128 2q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7z"/></g>' : ''}</g>`;
-  };
-  const bot = (m, extra = '') => `<svg class="bot ${extra}" viewBox="0 -26 240 250" role="img" aria-label="Nico">${caja(m)}</svg>`;
-  const cara = (m) => `<svg class="bot carita" viewBox="4 -26 232 238" aria-hidden="true">${caja(m)}</svg>`;
+  // Nico, la abeja. Cada pose es una imagen en img/nico-<pose>.webp:
+  // feliz (saluda) | vuela | ok | guino | wow | lee | compu | duerme | susto | triste
+  const nico = (m, extra, alt) => `<span class="bot don ${m} ${extra}" ${alt ? 'role="img" aria-label="Nico"' : 'aria-hidden="true"'}><i class="sombra"></i><img src="img/nico-${m}.webp" width="480" height="480" alt="" draggable="false"></span>`;
+  const bot = (m, extra = '') => nico(m, extra, 1);
+  const cara = (m) => nico(m, 'carita', 0);
 
   // Ilustraciones de los productos (96 × 96)
   const g = (p) => `<svg class="ilus" viewBox="0 0 96 96" aria-hidden="true"><ellipse cx="48" cy="88" rx="30" ry="4" fill="#0A1B4D" opacity=".14"/>${p}</svg>`;
@@ -99,5 +70,5 @@ window.D = (() => {
     cobija: g('<path d="M10 26q36-14 76 0v44q-38 14-76 0z" fill="#5C93FF"/><path d="M10 58q38 14 76 0v14q-38 14-76 0z" fill="#1746C8"/><path d="M20 34q8-6 14 0t14 0 14 0 14 0M20 46q8-6 14 0t14 0 14 0 14 0" stroke="#FFC51F" stroke-width="3.500" fill="none" stroke-linecap="round"/><path d="M80 70q8 4 4 12" stroke="#0A1B4D" stroke-width="3.500" fill="none"/><rect x="66" y="78" width="22" height="13" rx="4" fill="#0A1B4D"/><circle cx="73" cy="84.500" r="2.500" fill="#2CC2A5"/><path d="M79 84h5" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/>')
   };
   const flag = { mx: '<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#0B6B4F" d="M0 0h10v20H0z"/><path fill="#fff" d="M10 0h10v20H10z"/><path fill="#C8203A" d="M20 0h10v20H20z"/><circle cx="15" cy="10" r="2.400" fill="#8A6A3B"/></svg>', us: `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v20H0z"/>${[0, 2, 4, 6].map(k => `<path fill="#C8203A" d="M0 ${k * 2.86}h30v2.86H0z"/>`).join('')}<path fill="#1B2F6B" d="M0 0h13v11.4H0z"/></svg>` };
-  return { ic, bot, cara, prod, flag, defs };
+  return { ic, bot, cara, prod, flag };
 })();
